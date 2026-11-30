@@ -114,12 +114,16 @@ button,input,select,textarea{touch-action:manipulation}
 .mny[data-s=ratio] .wv{display:inline;font-size:11px;opacity:.8}
 .mny[data-s=ratio] .rbtn{display:inline-block}
 .mny[data-s=ratio][data-r="1"] .rl2{display:block}
+#lb{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.88);display:flex;align-items:center;justify-content:center;padding:16px;cursor:zoom-out}
+#lb[hidden]{display:none}#lb img{max-width:100%;max-height:100%;object-fit:contain;border-radius:8px}
+#lb button{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));right:14px;background:rgba(255,255,255,.22);color:#fff;font-size:18px;padding:6px 14px}
 </style>
 </head>
 <body>
 <main>
 <!-- ⚠️ 第一步：把 Firebase 設定貼在這裡（教學見 README.md） -->
 <div id="toast" hidden role="status"></div>
+<div id="lb" hidden role="dialog" aria-label="封面圖片"></div>
 <div id="app" hidden>
   <div class="head" id="hd">
     <input class="title" id="nm" placeholder="旅程名稱" aria-label="旅程名稱">
@@ -128,7 +132,7 @@ button,input,select,textarea{touch-action:manipulation}
       <label>回程日<input type="date" id="en"></label>
       <label class="s">幣別<input id="cu" maxlength="6"></label>
     </div>
-    <div class="row" style="margin-top:10px"><button id="cv" class="ghost">封面圖片</button><button id="cx" class="ghost" hidden>移除</button><input type="file" id="cf" accept="image/*" hidden></div>
+    <div class="row" style="margin-top:10px"><button id="cv" class="ghost">封面圖片</button><button id="cw" class="ghost" hidden>看大圖</button><button id="cx" class="ghost" hidden>移除</button><input type="file" id="cf" accept="image/*" hidden></div>
     <div class="row" style="margin-top:10px;flex-wrap:wrap"><button id="inv" style="background:var(--ac2);color:#2a2000">複製邀請連結</button><button id="sw" style="background:transparent;border:1.5px solid currentColor;color:inherit">換旅程</button><button id="ex" class="ghost">匯出</button><span class="mut" id="sync" style="color:inherit;opacity:.8">連線中…</span></div>
   </div>
   <div id="ppl"></div>
@@ -150,7 +154,7 @@ button,input,select,textarea{touch-action:manipulation}
 /* ===== 在這裡貼上你的 Firebase 設定 ===== */
 const CFG={apiKey:"AIzaSyDyUk-VMrg0YbBEgc_cueQSku8R1vZ5o_c",authDomain:"trip-plan-9cbe5.firebaseapp.com",projectId:"trip-plan-9cbe5",storageBucket:"trip-plan-9cbe5.firebasestorage.app",messagingSenderId:"42515293827",appId:"1:42515293827:web:a7f6fafa908f7c13081db6"};
 /* ======================================= */
-const VERSION='v1.43 · 2026-11-20';
+const VERSION='v1.44 · 2026-11-20';
 
 const $=s=>document.querySelector(s);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -639,7 +643,7 @@ document.addEventListener('click',e=>{
 });
 
 const hdr=()=>{[['nm','name'],['st','start'],['en','end'],['cu','cur']].forEach(([i,k])=>{const el=$('#'+i);if(el&&document.activeElement!==el)el.value=M[k]||''});
-  const h=$('#hd');h.style.backgroundImage=M.cover?`linear-gradient(rgba(8,22,28,.5),rgba(8,22,28,.8)),url(${M.cover})`:'';h.classList.toggle('cv',!!M.cover);$('#cx').hidden=!M.cover};
+  const h=$('#hd');h.style.backgroundImage=M.cover?`linear-gradient(rgba(8,22,28,.5),rgba(8,22,28,.8)),url(${M.cover})`:'';h.classList.toggle('cv',!!M.cover);$('#cx').hidden=!M.cover;$('#cw').hidden=!M.cover};
 const saveMeta=p=>{Object.assign(M,p);hdr();render();wr(db.collection('trips').doc(code).set(p,{merge:true}))};
 document.addEventListener('pointerdown',e=>{
   const h=e.target.closest('.hd');if(!h||!db)return;
@@ -665,6 +669,9 @@ document.addEventListener('change',e=>{
   if(e.target.classList.contains('px')&&db)saveMeta({proxy:{...(M.proxy||{}),[e.target.dataset.i]:e.target.value}});
   if(e.target.classList.contains('ci')&&db)upd('food',e.target.dataset.i,{own:e.target.value});
   if(e.target.classList.contains('qi')&&db)upd(e.target.dataset.n||'food',e.target.dataset.i,e.target.dataset.n==='gear'?{qty:e.target.value.trim()}:{qty:e.target.value.trim(),qm:true});});
+$('#cw').onclick=()=>{if(!M.cover)return;const lb=$('#lb');lb.innerHTML='<button aria-label="關閉">✕</button><img alt="旅程封面">';lb.querySelector('img').src=M.cover;lb.hidden=false};
+$('#lb').onclick=()=>{$('#lb').hidden=true};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#lb').hidden=true});
 $('#cv').onclick=()=>$('#cf').click();
 $('#cx').onclick=()=>saveMeta({cover:''});
 $('#cf').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const w=Math.min(900,im.width),h=Math.round(im.height*w/im.width),c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);saveMeta({cover:c.toDataURL('image/jpeg',.75)})};im.src=r.result};r.readAsDataURL(f);e.target.value=''};
