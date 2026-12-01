@@ -117,6 +117,7 @@ button,input,select,textarea{touch-action:manipulation}
 #lb{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.88);display:flex;align-items:center;justify-content:center;padding:16px;cursor:zoom-out}
 #lb[hidden]{display:none}#lb img{max-width:100%;max-height:100%;object-fit:contain;border-radius:8px}
 #lb button{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));right:14px;background:rgba(255,255,255,.22);color:#fff;font-size:18px;padding:6px 14px}
+.mimg{display:block;max-width:100%;max-height:240px;border-radius:8px;margin-top:6px;cursor:zoom-in;object-fit:cover}
 </style>
 </head>
 <body>
@@ -154,7 +155,7 @@ button,input,select,textarea{touch-action:manipulation}
 /* ===== 在這裡貼上你的 Firebase 設定 ===== */
 const CFG={apiKey:"AIzaSyDyUk-VMrg0YbBEgc_cueQSku8R1vZ5o_c",authDomain:"trip-plan-9cbe5.firebaseapp.com",projectId:"trip-plan-9cbe5",storageBucket:"trip-plan-9cbe5.firebasestorage.app",messagingSenderId:"42515293827",appId:"1:42515293827:web:a7f6fafa908f7c13081db6"};
 /* ======================================= */
-const VERSION='v1.44 · 2026-11-20';
+const VERSION='v1.45 · 2026-11-20';
 
 const $=s=>document.querySelector(s);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -169,7 +170,7 @@ const uid=()=>Math.random().toString(36).slice(2,9);
 const W='日一二三四五六';
 const pd=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
 const fk=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-let editPpl='',dayDraft=null,expOpen='',ingOpen={},dayEdit=false,qtyEdit='',xpOpen=false,undo=null,undoT=0,expTab='add',splitMode='eq',pplOpen=false,gearOpen='',wishSel=[],editWish='',wishOpen='',editItem='',ownOpen='',editExp='',gearTab='shared',me='',dragging=false,code='',db=null,tab='trip',pend=false,selDay='',foodTab='eat';
+let memoImg='',memoDraft='',editPpl='',dayDraft=null,expOpen='',ingOpen={},dayEdit=false,qtyEdit='',xpOpen=false,undo=null,undoT=0,expTab='add',splitMode='eq',pplOpen=false,gearOpen='',wishSel=[],editWish='',wishOpen='',editItem='',ownOpen='',editExp='',gearTab='shared',me='',dragging=false,code='',db=null,tab='trip',pend=false,selDay='',foodTab='eat';
 let M={name:'我們的旅程',start:'',end:'',cur:'NT$'};
 const D={settled:[],pitem:[],notes:[],items:[],gear:[],food:[],exp:[],memo:[],people:[]};
 try{code=decodeURIComponent(location.hash.slice(1))||localStorage.getItem('tripcode')||''}catch(e){}
@@ -397,8 +398,16 @@ function expV(){
   return tabs+(expTab==='add'?form:expTab==='list'?list:(st||'<div class="card empty">記下費用後，這裡會算出誰要付給誰。</div>'));
 }
 function memoV(){
-  return `<section class="card"><h3>備忘錄</h3>`+(D.memo.length?byT(D.memo).reverse().map(x=>`<div class="it"><span>${esc(x.text)}</span><button class="x" data-act="dl" data-n="memo" data-i="${x.id}" aria-label="刪除">✕</button></div>`).join(''):'<div class="mut">訂房代號、集合地點、注意事項都可以記在這裡</div>')+
-  `<div class="f" style="margin-top:10px"><textarea id="mt" rows="3" placeholder="寫點什麼…" aria-label="備忘內容"></textarea><button data-act="am">新增備忘</button></div></section>`;
+  return `<section class="card"><h3>備忘錄</h3>`+(D.memo.length?byT(D.memo).reverse().map(x=>`<div class="it" style="align-items:flex-start"><div style="flex:1;min-width:0">${x.text?`<span style="display:block">${esc(x.text)}</span>`:''}${x.img?`<img class="mimg" src="${x.img}" data-act="mi" data-i="${x.id}" alt="備忘圖片">`:''}</div><button class="x" data-act="dl" data-n="memo" data-i="${x.id}" aria-label="刪除">✕</button></div>`).join(''):'<div class="mut">訂房代號、集合地點、注意事項、截圖都可以記在這裡</div>')+
+  `<div class="f" style="margin-top:10px"><textarea id="mt" rows="3" placeholder="寫點什麼…" aria-label="備忘內容">${esc(memoDraft)}</textarea>${memoImg?`<div style="position:relative;display:inline-block;max-width:100%"><img class="mimg" src="${memoImg}" alt="預覽" style="max-height:140px;cursor:default"><button class="x" data-act="mx" style="position:absolute;top:10px;right:6px;background:rgba(0,0,0,.6);color:#fff;border-radius:99px" aria-label="移除圖片">✕</button></div>`:''}<div class="add" style="margin-top:0"><button class="x" data-act="mp" style="border:1.5px solid var(--ln)">📷 加圖片</button><button data-act="am" style="flex:1">新增備忘</button></div></div></section>`;
+}
+function openLb(src){const lb=$('#lb');lb.innerHTML='<button aria-label="關閉">✕</button><img alt="圖片">';lb.querySelector('img').src=src;lb.hidden=false}
+function shrink(file,maxD,cb){
+  const r=new FileReader();
+  r.onload=()=>{const im=new Image();
+    im.onload=()=>{const sc=Math.min(1,maxD/Math.max(im.width,im.height)),w=Math.round(im.width*sc),h=Math.round(im.height*sc),c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);let q=.72,u=c.toDataURL('image/jpeg',q);while(u.length>600000&&q>.3){q-=.1;u=c.toDataURL('image/jpeg',q)}cb(u)};
+    im.onerror=()=>cb('');im.src=r.result};
+  r.onerror=()=>cb('');r.readAsDataURL(file);
 }
 const fit=el=>{if(el){el.style.height='auto';el.style.height=el.scrollHeight+'px'}};
 document.addEventListener('input',e=>{if(e.target.id==='dw')fit(e.target)});
@@ -442,7 +451,7 @@ function buildText(){
   L.push('','■ 食材採買');
   const buys=byO(D.food.filter(x=>x.kind==='buy'));
   [['','未分配'],...P.map(p=>[p.id,p.name])].forEach(([id,nv])=>{const g=buys.filter(x=>ownOf(x)===id);if(g.length){L.push(`【${nv}】`);g.forEach(x=>L.push(`${x.done?'☑':'☐'} ${x.text}${x.qty?' ×'+x.qty:''}`))}});
-  if(D.memo.length){L.push('','■ 備忘錄');byT(D.memo).forEach(x=>L.push('・'+x.text))}
+  if(D.memo.length){L.push('','■ 備忘錄');byT(D.memo).forEach(x=>L.push('・'+(x.text||'')+(x.img?'［附圖片］':'')))}
   if(D.exp.length){
     L.push('','■ 費用明細');
     byT(D.exp).forEach(x=>{
@@ -608,13 +617,16 @@ document.addEventListener('click',e=>{
   else if(a==='ai'){const x=v('x_'+d.d);if(x)put('items',uid(),{date:d.d,time:$('#t_'+d.d).value,text:x,url:normUrl(v('w_'+d.d)),hours:v('h_'+d.d),t:Date.now()})}
   else if(a==='ag'){const x=v('gt');if(x)put('gear',uid(),{text:x,qty:v('gq'),done:false,t:Date.now()})}
   else if(a==='af_eat'||a==='af_buy'){const k=a.slice(3),x=v('f_'+k);if(x)put('food',uid(),{kind:k,text:x,qty:v('q_'+k),own:v('c_'+k),url:normUrl(v('u_'+k)),hours:v('h_'+k),ppl:k==='eat'?wishSel.filter(id=>D.people.some(p=>p.id===id)):[],done:false,t:Date.now()});if(x&&k==='eat')wishSel=[]}
-  else if(a==='am'){const x=v('mt');if(x)put('memo',uid(),{text:x,t:Date.now()})}
+  else if(a==='am'){const x=v('mt');if(!x&&!memoImg)return;put('memo',uid(),{text:x,img:memoImg||'',t:Date.now()});memoImg='';memoDraft=''}
+  else if(a==='mp'){const f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=()=>{const file=f.files[0];if(!file)return;shrink(file,900,u=>{if(!u){$('#sync').textContent='⚠️ 讀不到這張圖片';return}memoDraft=($('#mt')||{value:''}).value;memoImg=u;render()})};f.click()}
+  else if(a==='mx'){memoDraft=($('#mt')||{value:''}).value;memoImg='';render()}
+  else if(a==='mi'){const m=D.memo.find(f=>f.id===d.i);if(m&&m.img)openLb(m.img)}
   else if(a==='tg'){upd(d.n,d.i,{done:b.checked})}
   else if(a==='dl'){
     const it=(D[d.n]||[]).find(x=>x.id===d.i),cp=it?{...it}:null;
     if(cp)delete cp.id;
     del(d.n,d.i);
-    if(cp)toast('已刪除「'+(cp.text||cp.title||'項目')+'」',()=>put(d.n,d.i,cp));
+    if(cp)toast('已刪除「'+(cp.text||cp.title||(cp.img?'圖片備忘':'項目'))+'」',()=>put(d.n,d.i,cp));
   }
   else if(a==='un'){if(undo)undo();undo=null;$('#toast').hidden=true}
   else if(a==='xo'){xpOpen=false;render()}
@@ -669,7 +681,7 @@ document.addEventListener('change',e=>{
   if(e.target.classList.contains('px')&&db)saveMeta({proxy:{...(M.proxy||{}),[e.target.dataset.i]:e.target.value}});
   if(e.target.classList.contains('ci')&&db)upd('food',e.target.dataset.i,{own:e.target.value});
   if(e.target.classList.contains('qi')&&db)upd(e.target.dataset.n||'food',e.target.dataset.i,e.target.dataset.n==='gear'?{qty:e.target.value.trim()}:{qty:e.target.value.trim(),qm:true});});
-$('#cw').onclick=()=>{if(!M.cover)return;const lb=$('#lb');lb.innerHTML='<button aria-label="關閉">✕</button><img alt="旅程封面">';lb.querySelector('img').src=M.cover;lb.hidden=false};
+$('#cw').onclick=()=>{if(M.cover)openLb(M.cover)};
 $('#lb').onclick=()=>{$('#lb').hidden=true};
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#lb').hidden=true});
 $('#cv').onclick=()=>$('#cf').click();
