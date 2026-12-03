@@ -140,6 +140,7 @@ button,input,select,textarea{touch-action:manipulation}
     <div class="row" style="margin-top:10px"><button id="cv" class="ghost">封面圖片</button><button id="cw" class="ghost" hidden>看大圖</button><button id="cx" class="ghost" hidden>移除</button><input type="file" id="cf" accept="image/*" hidden></div>
     <div class="row" style="margin-top:10px;flex-wrap:wrap"><button id="inv" style="background:var(--ac2);color:#2a2000">複製邀請連結</button><button id="sw" style="background:transparent;border:1.5px solid currentColor;color:inherit">換旅程</button><button id="ex" class="ghost">匯出</button><span id="whoami" style="font-size:13px;opacity:.9"></span><span class="mut" id="sync" style="color:inherit;opacity:.8">連線中…</span></div>
   </div>
+  <div id="rob"></div>
   <div id="ppl"></div>
   <div id="xp"></div>
   <div id="adm"></div>
@@ -160,7 +161,7 @@ button,input,select,textarea{touch-action:manipulation}
 /* ===== 在這裡貼上你的 Firebase 設定 ===== */
 const CFG={apiKey:"AIzaSyDyUk-VMrg0YbBEgc_cueQSku8R1vZ5o_c",authDomain:"trip-plan-9cbe5.firebaseapp.com",projectId:"trip-plan-9cbe5",storageBucket:"trip-plan-9cbe5.firebasestorage.app",messagingSenderId:"42515293827",appId:"1:42515293827:web:a7f6fafa908f7c13081db6"};
 /* ======================================= */
-const VERSION='v1.49 · 2026-11-20';
+const VERSION='v1.50 · 2026-11-20';
 
 const $=s=>document.querySelector(s);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -175,7 +176,7 @@ const uid=()=>Math.random().toString(36).slice(2,9);
 const W='日一二三四五六';
 const pd=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
 const fk=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-let DEV='',bindReady=false,gateSkip=false,admOpen=false,verTaps=0,verT=0,memoImg='',memoDraft='',editPpl='',dayDraft=null,expOpen='',ingOpen={},dayEdit=false,qtyEdit='',xpOpen=false,undo=null,undoT=0,expTab='add',splitMode='eq',pplOpen=false,gearOpen='',wishSel=[],editWish='',wishOpen='',editItem='',ownOpen='',editExp='',gearTab='shared',me='',dragging=false,code='',db=null,tab='trip',pend=false,selDay='',foodTab='eat';
+let ro=false,gateForce=false,BD=[],DEVT='pc',DEV='',bindReady=false,gateSkip=false,admOpen=false,verTaps=0,verT=0,memoImg='',memoDraft='',editPpl='',dayDraft=null,expOpen='',ingOpen={},dayEdit=false,qtyEdit='',xpOpen=false,undo=null,undoT=0,expTab='add',splitMode='eq',pplOpen=false,gearOpen='',wishSel=[],editWish='',wishOpen='',editItem='',ownOpen='',editExp='',gearTab='shared',me='',dragging=false,code='',db=null,tab='trip',pend=false,selDay='',foodTab='eat';
 let M={name:'我們的旅程',start:'',end:'',cur:'NT$'};
 const D={bindings:[],settled:[],pitem:[],notes:[],items:[],gear:[],food:[],exp:[],memo:[],people:[]};
 try{code=decodeURIComponent(location.hash.slice(1))||localStorage.getItem('tripcode')||''}catch(e){}
@@ -183,10 +184,23 @@ try{code=decodeURIComponent(location.hash.slice(1))||localStorage.getItem('tripc
 const C=n=>db.collection('trips').doc(code).collection(n);
 const sErr=e=>{$('#sync').textContent='⚠️ 儲存失敗：'+((e&&e.code)||'請檢查網路')};
 const wr=p=>{const y=$('#sync');y.textContent='儲存中…';const t=setTimeout(()=>{y.textContent='⚠️ 超過 8 秒沒寫進雲端，請檢查網路、廣告阻擋或 Firebase 規則'},8000);return p.then(()=>{clearTimeout(t);y.textContent='✓ 已儲存到雲端'}).catch(e=>{clearTimeout(t);sErr(e)})};
-const put=(n,id,d)=>wr(C(n).doc(id).set(d));
-const upd=(n,id,d)=>wr(C(n).doc(id).update(d));
-const del=(n,id)=>wr(C(n).doc(id).delete());
-const putm=(n,id,d)=>wr(C(n).doc(id).set(d,{merge:true}));
+const ROMSG='只看看模式無法編輯，請先綁定身分';
+const roBlock=()=>{toast(ROMSG,null);return Promise.resolve()};
+const meta=()=>me?{by:me,at:Date.now()}:{};
+const put=(n,id,d)=>ro?roBlock():wr(C(n).doc(id).set({...d,...meta()}));
+const upd=(n,id,d)=>ro?roBlock():wr(C(n).doc(id).update({...d,...meta()}));
+const del=(n,id)=>ro?roBlock():wr(C(n).doc(id).delete());
+const putm=(n,id,d)=>ro?roBlock():wr(C(n).doc(id).set({...d,...meta()},{merge:true}));
+const VIEW=new Set(['tab','sd','ft','gs','es','xe','ig','po','mi','bd','bs','gk','ax','xo','xd','xc']);
+const fmtAt=t=>{try{return new Date(t).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})}catch(e){return ''}};
+const byTag=(x,pre)=>{const p=D.people.find(q=>q.id===x.by);return p?`<span class="mut sm">${pre||''}${esc(p.name)} · ${fmtAt(x.at)}</span>`:''};
+function detectType(){
+  const ua=(navigator&&navigator.userAgent)||'';
+  if(/Android|iPhone|iPod|iPad|Mobile|Windows Phone/i.test(ua))return 'phone';
+  if(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1)return 'phone';
+  try{if(window.matchMedia&&matchMedia('(pointer:coarse)').matches&&matchMedia('(hover:none)').matches)return 'phone'}catch(e){}
+  return 'pc';
+}
 
 function dayList(){if(!M.start)return[];const e=M.end&&M.end>=M.start?M.end:M.start;const o=[];let d=pd(M.start);const l=pd(e);while(d<=l&&o.length<31){o.push(fk(d));d=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1)}return o}
 const dl=(k,i)=>{const d=pd(k);return `Day ${i+1}　${d.getMonth()+1}/${d.getDate()}（${W[d.getDay()]}）`};
@@ -245,7 +259,7 @@ const roomsOf=(nd,k)=>nd[k+'_rooms']&&nd[k+'_rooms'].length?nd[k+'_rooms']:[k];
 const rlk=mk=>/_r\d+$/.test(mk)?mk:mk+'_room';
 function clearRoom(o,mk){['_amt','_pay','_split'].forEach(sf=>{o[mk+sf]=''});o[mk+'_who']=[];o[mk+'_w']=null;o[mk+'_ex']=null;o[rlk(mk)]=''}
 const moneyPanel=(k,nd)=>{const who=Array.isArray(nd[k+'_who'])?nd[k+'_who']:[],P=byT(D.people),wm=nd[k+'_w']||{},wv=p=>wm[p.id]!=null?wm[p.id]:(p.w!=null?p.w:1);
-  return `<div class="mny" data-s="${splitOf(nd,k)}" data-r="0"><div class="add" style="margin:4px 0;flex-wrap:wrap"><input class="dayf amtbox" id="amt_${k}" data-auto="${nd[k+'_amt']&&nd[k+'_tauto']!=='1'?0:1}" type="number" inputmode="decimal" min="0" step="any" value="${esc(nd[k+'_amt']||'')}" placeholder="金額" aria-label="金額" style="flex:0 0 90px"><select class="dayf" id="pay_${k}" aria-label="誰先付" style="flex:1 1 100px"><option value="">誰先付？</option>${P.map(p=>`<option value="${p.id}" ${nd[k+'_pay']===p.id?'selected':''}>${esc(p.name)} 先付</option>`).join('')}</select><select class="dayf" id="split_${k}" aria-label="分攤方式" style="flex:0 0 auto;width:auto"><option value="ratio" ${splitOf(nd,k)==='ratio'?'selected':''}>依比例</option><option value="eq" ${splitOf(nd,k)==='eq'?'selected':''}>平均</option><option value="exact" ${splitOf(nd,k)==='exact'?'selected':''}>指定金額</option></select></div><div class="mt chips chs" style="margin:0"><button class="pc" data-act="sa" data-k="${k}">全員分攤</button>${P.map(p=>`<button class="pc sw ${who.includes(p.id)?'on':''}" data-act="sw" data-k="${k}" data-p="${p.id}">${esc(p.name)}<span class="wv">×<b>${wv(p)}</b></span></button>`).join('')}</div><button class="x rbtn" data-act="mr" style="padding:0;font-size:13px;color:var(--ac)">✎ 調整比例</button><div class="rl2">${P.map(p=>`<div class="spr"><label>${esc(p.name)}</label><input class="dayf rw2" id="rw_${k}_${p.id}" data-k="${k}" data-p="${p.id}" type="number" inputmode="decimal" step="any" min="0" value="${wv(p)}" aria-label="${esc(p.name)}比例"></div>`).join('')}<div class="mut sm">預設是參加人員的分攤比重，這裡只改這一筆</div></div><div class="exg"><div class="mut sm" style="margin:4px 0">各自點、一起結：填上面的總額，勾選要分攤的人會自動平均；改某個人的金額，剩下的會自動重新分配。沒填總額，就依各人金額加總</div>${P.map(p=>{const xv=nd[k+'_ex']&&nd[k+'_ex'][p.id]>0?nd[k+'_ex'][p.id]:'';return `<div class="spr"><label><input type="checkbox" class="xk" id="xk_${k}_${p.id}" data-k="${k}" data-p="${p.id}" ${xv!==''?'checked':''}>${esc(p.name)}</label><input class="dayf xvi" id="xv_${k}_${p.id}" data-k="${k}" data-p="${p.id}" data-lock="${xv!==''?1:0}" type="number" inputmode="decimal" step="any" min="0" value="${xv}" placeholder="金額" aria-label="${esc(p.name)}金額"></div>`}).join('')}<button class="x" data-act="mz" data-k="${k}" style="padding:2px 0;font-size:13px;color:var(--ac)">↻ 全部重新平均</button><div class="mut sm" id="xs_${k}"></div></div><div class="mut sm" style="margin-top:4px">金額、付款人、分攤的人都選好，才會記入「記帳」</div></div>`};
+  return `<div class="mny" data-s="${splitOf(nd,k)}" data-r="0"><div class="add" style="margin:4px 0;flex-wrap:wrap"><input class="dayf amtbox" id="amt_${k}" data-auto="${nd[k+'_amt']&&nd[k+'_tauto']!=='1'?0:1}" type="number" inputmode="decimal" min="0" step="any" value="${esc(nd[k+'_amt']||'')}" placeholder="金額" aria-label="金額" style="flex:0 0 90px"><select class="dayf" id="pay_${k}" aria-label="誰先付" style="flex:1 1 100px"><option value="">誰先付？</option>${P.map(p=>`<option value="${p.id}" ${(nd[k+'_pay']||me)===p.id?'selected':''}>${esc(p.name)} 先付</option>`).join('')}</select><select class="dayf" id="split_${k}" aria-label="分攤方式" style="flex:0 0 auto;width:auto"><option value="ratio" ${splitOf(nd,k)==='ratio'?'selected':''}>依比例</option><option value="eq" ${splitOf(nd,k)==='eq'?'selected':''}>平均</option><option value="exact" ${splitOf(nd,k)==='exact'?'selected':''}>指定金額</option></select></div><div class="mt chips chs" style="margin:0"><button class="pc" data-act="sa" data-k="${k}">全員分攤</button>${P.map(p=>`<button class="pc sw ${who.includes(p.id)?'on':''}" data-act="sw" data-k="${k}" data-p="${p.id}">${esc(p.name)}<span class="wv">×<b>${wv(p)}</b></span></button>`).join('')}</div><button class="x rbtn" data-act="mr" style="padding:0;font-size:13px;color:var(--ac)">✎ 調整比例</button><div class="rl2">${P.map(p=>`<div class="spr"><label>${esc(p.name)}</label><input class="dayf rw2" id="rw_${k}_${p.id}" data-k="${k}" data-p="${p.id}" type="number" inputmode="decimal" step="any" min="0" value="${wv(p)}" aria-label="${esc(p.name)}比例"></div>`).join('')}<div class="mut sm">預設是參加人員的分攤比重，這裡只改這一筆</div></div><div class="exg"><div class="mut sm" style="margin:4px 0">各自點、一起結：填上面的總額，勾選要分攤的人會自動平均；改某個人的金額，剩下的會自動重新分配。沒填總額，就依各人金額加總</div>${P.map(p=>{const xv=nd[k+'_ex']&&nd[k+'_ex'][p.id]>0?nd[k+'_ex'][p.id]:'';return `<div class="spr"><label><input type="checkbox" class="xk" id="xk_${k}_${p.id}" data-k="${k}" data-p="${p.id}" ${xv!==''?'checked':''}>${esc(p.name)}</label><input class="dayf xvi" id="xv_${k}_${p.id}" data-k="${k}" data-p="${p.id}" data-lock="${xv!==''?1:0}" type="number" inputmode="decimal" step="any" min="0" value="${xv}" placeholder="金額" aria-label="${esc(p.name)}金額"></div>`}).join('')}<button class="x" data-act="mz" data-k="${k}" style="padding:2px 0;font-size:13px;color:var(--ac)">↻ 全部重新平均</button><div class="mut sm" id="xs_${k}"></div></div><div class="mut sm" style="margin-top:4px">金額、付款人、分攤的人都選好，才會記入「記帳」</div></div>`};
 const mealSum=(k,nd,ml=42)=>{const amt=parseFloat(nd[k+'_amt']);if(!(amt>0))return'';
   const who=(Array.isArray(nd[k+'_who'])?nd[k+'_who']:[]).filter(id=>D.people.some(p=>p.id===id)),pay=nd[k+'_pay'],okp=D.people.some(p=>p.id===pay);
   return `<div class="ingl mut sm" style="margin:0 0 4px ${ml}px">💰 ${money(Math.round(amt*100))}${okp?'　'+nm(pay)+' 先付':''}${who.length?'　'+who.length+' 人分攤':''}${okp&&who.length?'　✓ 已記入記帳':'　⚠ 還缺付款人或分攤人，尚未記入'}</div>`};
@@ -311,6 +325,7 @@ const viewInfo=nd=>{
     return `<div class="vi"><div><b>${esc(nd[k]||'')}</b>${lkb(nd[k+'_url'])}</div></div>`+rr.join('');
   }).filter(Boolean);
   if(stRows.length)L.push(`<div class="vsec stay"><div class="vt">住宿</div>${stRows.join('')}</div>`);
+  if(L.length&&nd.by)L.push(`<div style="text-align:right;margin-top:4px">${byTag(nd,'最後修改：')}</div>`);
   return L.length?L.join(''):'<div class="mut sm">還沒有填天氣、重點、餐食或住宿，點右上角「✎ 編輯當天資訊」開始填寫。</div>';
 };
 const qtyCell=(n,x)=>qtyEdit===n+':'+x.id
@@ -333,7 +348,7 @@ function tripV(){
     const mode=nd['m_'+c+'_mode']==='cook'?'cook':'out',ing=String(nd['m_'+c+'_ing']||'');
     return `<div class="fw"><label><span>${l}</span><input class="dayf" id="m_${c}" value="${esc(nd['m_'+c]||'')}" placeholder="吃什麼、哪裡吃" aria-label="${l}" style="flex:1">${lkb(mode==='cook'?'':nd['m_'+c+'_url'])}<button class="owb ${ow.length?'has':''}" data-act="ow" data-c="${c}" aria-label="${l}負責人">${ow.length?ow.map(id=>nm(id)).join('、'):'＋負責人'}</button></label>${mode==='cook'&&ing.trim()?`<div class="ingl mut sm" style="margin:0 0 4px 42px">🍳 ${esc(ing)}</div>`:''}${mealSum('m_'+c,nd)}<div class="urlrow"><div class="mt chips" style="margin:0 0 4px"><button class="pc ${mode==='out'?'on':''}" data-act="mm" data-c="${c}" data-m="out">外食</button><button class="pc ${mode==='cook'?'on':''}" data-act="mm" data-c="${c}" data-m="cook">自煮</button></div><input class="dayf" id="u_${c}" value="${esc(nd['m_'+c+'_url']||'')}" placeholder="網址（可留空）" aria-label="${l}網址" ${mode==='out'?'':'hidden'}><input class="dayf" id="g_${c}" value="${esc(ing)}" placeholder="食材，用逗號隔開，例如：雞腿肉, 洋蔥" aria-label="${l}食材" ${mode==='cook'?'':'hidden'}>${moneyPanel('m_'+c,nd)}</div>${chips}</div>`}).join('')}</div>
   <div class="mut sm">住宿</div>${staysOf(nd).map((k,i,arr)=>{const rooms=roomsOf(nd,k);return `<div style="border:1.5px solid color-mix(in srgb,var(--pu) 35%,var(--ln));border-radius:8px;padding:8px 10px;margin:4px 0 10px"><div class="fw"><div style="display:flex;gap:6px;align-items:center"><input class="dayf" id="${k}" value="${esc(nd[k]||'')}" placeholder="${arr.length>1?'第 '+(i+1)+' 間：':''}民宿或旅館名稱、地址" aria-label="住宿地點" style="flex:1;margin:0">${lkb(nd[k+'_url'])}${arr.length>1?`<button class="x" data-act="sr" data-k="${k}" aria-label="移除這間住宿">✕</button>`:''}</div><div class="urlrow" style="margin-left:0"><input class="dayf" id="u_${k}" value="${esc(nd[k+'_url']||'')}" placeholder="網址（可留空）" aria-label="住宿網址"></div></div>${rooms.map(mk=>`<div class="fw" style="margin:6px 0 2px 6px"><div style="display:flex;gap:6px;align-items:center"><span class="mut sm" style="flex:0 0 auto">🛏</span><input class="dayf" id="lb_${mk}" value="${esc(nd[rlk(mk)]||'')}" placeholder="房型（例如：2人房，可留空）" aria-label="房型" style="flex:1;margin:0">${rooms.length>1?`<button class="x" data-act="rr" data-k="${k}" data-m="${mk}" aria-label="移除這個房型">✕</button>`:''}</div>${mealSum(mk,nd,6)}<div class="urlrow" style="margin-left:0">${moneyPanel(mk,nd)}</div></div>`).join('')}<button class="x" data-act="rad" data-k="${k}" style="padding:2px 0 0 6px;font-size:13px;color:var(--ac)">＋ 新增房型</button></div>`}).join('')}<button class="x" data-act="sad" style="padding:2px 0;font-size:13px;color:var(--ac)">＋ 再加一間住宿</button>`:viewInfo(nd)}`+
-  (it.length?it.map(t=>t.id===editItem?itemEdit(t):`<div class="it" style="flex-wrap:wrap"><b>${esc(t.time||'—')}</b><span>${lk(t.text)}</span>${lkb(t.url)}<button class="x" data-act="ie" data-i="${t.id}" aria-label="編輯">✎</button><button class="x" data-act="dl" data-n="items" data-i="${t.id}" aria-label="刪除">✕</button>${t.hours?`<div class="mut sm" style="flex:0 0 100%;padding-left:62px;margin-top:-4px">🕒 ${esc(t.hours)}</div>`:''}</div>`).join(''):'<div class="mut">還沒有安排</div>')+
+  (it.length?it.map(t=>t.id===editItem?itemEdit(t):`<div class="it" style="flex-wrap:wrap"><b>${esc(t.time||'—')}</b><span>${lk(t.text)}</span>${lkb(t.url)}<button class="x" data-act="ie" data-i="${t.id}" aria-label="編輯">✎</button><button class="x" data-act="dl" data-n="items" data-i="${t.id}" aria-label="刪除">✕</button>${t.hours?`<div class="mut sm" style="flex:0 0 100%;padding-left:62px;margin-top:-4px">🕒 ${esc(t.hours)}</div>`:''}${t.by?`<div style="flex:0 0 100%;padding-left:62px;margin-top:-4px">${byTag(t,'✎ ')}</div>`:''}</div>`).join(''):'<div class="mut">還沒有安排</div>')+
   `<div class="fw" style="margin-top:10px"><div class="add" style="margin-top:0"><input type="time" id="t_${k}" aria-label="時間"><input id="x_${k}" placeholder="去哪裡、做什麼" aria-label="行程內容"><button data-act="ai" data-d="${k}">加入</button></div><div class="urlrow" style="margin-left:0"><input id="w_${k}" placeholder="網址（可留空）" aria-label="網址"><input id="h_${k}" placeholder="營業時間（可留空，例如 10:00–18:00，週一公休）" aria-label="營業時間" style="margin-top:6px"></div></div></section>`;
 }
 const pdone=x=>!!(x.done&&typeof x.done==='object'&&x.done[me]);
@@ -342,7 +357,8 @@ const grow=x=>{const ow=(Array.isArray(x.ppl)?x.ppl:[]).filter(id=>id==='vendor'
   const lab=id=>id==='vendor'?'廠商':nm(id);
   return `<div class="it sm" data-i="${x.id}" style="flex-wrap:wrap"><input type="checkbox" data-act="tg" data-n="gear" data-i="${x.id}" ${x.done?'checked':''} aria-label="完成"><span class="${x.done?'done':''}">${esc(x.text)}</span>${qtyCell('gear',x)}<button class="owb ${ow.length?'has':''}" data-act="gop" data-i="${x.id}" aria-label="誰負責">${ow.length?ow.map(lab).join('、'):'＋負責'}</button><button class="x" data-act="dl" data-n="gear" data-i="${x.id}" aria-label="刪除">✕</button>`+(gearOpen===x.id?`<div class="chips" style="flex:0 0 100%;margin:2px 0 4px 22px">${byT(D.people).map(p=>`<button class="pc ${ow.includes(p.id)?'on':''}" data-act="got" data-i="${x.id}" data-p="${p.id}">${esc(p.name)}</button>`).join('')}<button class="pc ${ow.includes('vendor')?'on':''}" data-act="got" data-i="${x.id}" data-p="vendor">廠商</button></div>`:'')+'</div>'};
 function gearV(){
-  const T=[['shared','共同裝備'],['mine','私人裝備']];
+  if(ro&&gearTab==='mine')gearTab='shared';
+  const T=ro?[['shared','共同裝備']]:[['shared','共同裝備'],['mine','私人裝備']];
   const tabs=`<div class="tabs" style="margin-top:0">${T.map(x=>`<button class="${x[0]===gearTab?'on':''}" data-act="gs" data-k="${x[0]}">${x[1]}</button>`).join('')}</div>`;
   if(gearTab==='shared'){
     const g=byT(D.gear),n=g.filter(x=>x.done).length;
@@ -378,7 +394,7 @@ function expV(){
   const P=byT(D.people),E=editExp?D.exp.find(x=>x.id===editExp):null,dw=p=>E&&E.w&&E.w[p.id]!=null?E.w[p.id]:(p.w!=null?p.w:1);
   const form=`<section class="card"><h3>${E?'編輯費用':'新增一筆費用'}</h3><div class="f"><input id="et" value="${E?esc(E.title):''}" placeholder="費用名稱，例如：晚餐" aria-label="費用名稱">
   <div class="g2"><input id="ea" data-auto="${E?0:1}" type="number" inputmode="decimal" min="0" step="any" value="${E?E.amt:''}" placeholder="金額" aria-label="金額"><select id="ed" aria-label="日期"><option value="">日期不指定</option>${ds.map((k,i)=>`<option value="${k}" ${E&&E.date===k?'selected':''}>${dl(k,i)}</option>`).join('')}</select></div>
-  <label class="mut">誰先付的<select id="ep">${P.map(p=>`<option value="${p.id}" ${E&&E.payer===p.id?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label>
+  <label class="mut">誰先付的<select id="ep">${P.map(p=>`<option value="${p.id}" ${(E?E.payer:me)===p.id?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label>
 <div class="mut">分攤方式</div><div class="chips" style="margin:0">${[['eq','平均分攤'],['ratio','比例分攤'],['exact','指定分攤']].map(([m,l])=>`<button class="pc ${m===splitMode?'on':''}" data-act="sm" data-m="${m}">${l}</button>`).join('')}</div>
   <div id="sp" data-m="${splitMode}" data-r="0">
   <div class="chs"><div class="mut sm" style="margin:4px 0">點名字選要分攤的人</div><div class="chips" style="margin:0 0 4px"><button class="pc" data-act="xa">全員</button>${P.map(p=>`<button class="pc xw ${E&&E.who.includes(p.id)?'on':''}" data-act="xw" data-p="${p.id}">${esc(p.name)}<span class="wv">×<b>${dw(p)}</b></span></button>`).join('')}</div>
@@ -386,7 +402,7 @@ function expV(){
   <div class="rl">${P.map(p=>`<div class="spr"><label>${esc(p.name)}</label><input class="rwi" id="rw_${p.id}" type="number" inputmode="decimal" step="any" min="0" value="${dw(p)}" aria-label="${esc(p.name)}比例"></div>`).join('')}<div class="mut sm">預設是參加人員的分攤比重，這裡只改這一筆</div></div></div>
   <div class="ex2l"><div class="mut sm" style="margin:4px 0">上面填總金額，勾選要分攤的人，會自動平均；改某個人的金額後，剩下的人會自動重新分配</div>${P.map(p=>{const ev=E&&E.mode==='exact'&&E.ex&&E.ex[p.id]>0?E.ex[p.id]:'';const on=E?(E.mode==='exact'?ev!=='':E.who.includes(p.id)):false;return `<div class="spr"><label><input type="checkbox" class="xc" id="xc_${p.id}" data-p="${p.id}" ${on?'checked':''}>${esc(p.name)}</label><input class="rei" id="re_${p.id}" data-lock="${ev!==''?1:0}" type="number" inputmode="decimal" step="any" min="0" value="${ev}" placeholder="金額" aria-label="${esc(p.name)}金額"></div>`}).join('')}<button class="x" data-act="xz" style="padding:2px 0;font-size:13px;color:var(--ac)">↻ 全部重新平均</button><div class="mut sm" id="exs"></div></div></div>
   <p class="err" id="err"></p><button data-act="ae">${E?'儲存修改':'新增費用'}</button>${E?'<button class="x" data-act="ec" style="border:1.5px solid var(--ln)">取消編輯</button>':''}</div></section>`;
-  const list=`<section class="card"><h3>費用明細</h3><div class="mut">總花費</div><div class="big">${money(tot)}</div>`+(D.exp.length?byT(D.exp).reverse().map(x=>`<div class="ex" style="flex-wrap:wrap"><div data-act="xe" data-i="${x.id}" style="cursor:pointer"><div>${esc(x.title)} <span class="mut sm">${expOpen===x.id?'▴':'▾'}</span></div><div class="mut">${nm(x.payer)} 先付 ‧ ${x.who.length} 人分攤${x.mode==='ratio'?' ‧ 比例':x.mode==='exact'?' ‧ 指定':''}${x.auto?' ‧ 📅來自行程，請到行程修改':''}</div></div><strong>${money(Math.round(x.amt*100))}</strong>${x.auto?'':`<button class="x" data-act="ee" data-i="${x.id}" aria-label="編輯">✎</button><button class="x" data-act="dl" data-n="exp" data-i="${x.id}" aria-label="刪除">✕</button>`}${expOpen===x.id?`<div class="mut sm" style="flex:0 0 100%;padding:4px 0 2px">${x.mode==='ratio'?'比例分攤':x.mode==='exact'?'指定分攤':'平均分攤'}：${Object.entries(shares(x)).map(([id,v])=>nm(id)+' '+money(v)).join('、')}</div>`:''}</div>`).join(''):'<div class="mut">還沒有任何費用</div>')+'</section>';
+  const list=`<section class="card"><h3>費用明細</h3><div class="mut">總花費</div><div class="big">${money(tot)}</div>`+(D.exp.length?byT(D.exp).reverse().map(x=>`<div class="ex" style="flex-wrap:wrap"><div data-act="xe" data-i="${x.id}" style="cursor:pointer"><div>${esc(x.title)} <span class="mut sm">${expOpen===x.id?'▴':'▾'}</span></div><div class="mut">${nm(x.payer)} 先付 ‧ ${x.who.length} 人分攤${x.mode==='ratio'?' ‧ 比例':x.mode==='exact'?' ‧ 指定':''}${x.auto?' ‧ 📅來自行程，請到行程修改':''}</div></div><strong>${money(Math.round(x.amt*100))}</strong>${x.auto?'':`<button class="x" data-act="ee" data-i="${x.id}" aria-label="編輯">✎</button><button class="x" data-act="dl" data-n="exp" data-i="${x.id}" aria-label="刪除">✕</button>`}${expOpen===x.id?`<div class="mut sm" style="flex:0 0 100%;padding:4px 0 2px">${x.mode==='ratio'?'比例分攤':x.mode==='exact'?'指定分攤':'平均分攤'}：${Object.entries(shares(x)).map(([id,v])=>nm(id)+' '+money(v)).join('、')}${x.by?'<br>'+byTag(x,'最後修改：'):''}</div>`:''}</div>`).join(''):'<div class="mut">還沒有任何費用</div>')+'</section>';
   let st='';
   if(D.exp.length){
     const r=calc();
@@ -403,7 +419,7 @@ function expV(){
   return tabs+(expTab==='add'?form:expTab==='list'?list:(st||'<div class="card empty">記下費用後，這裡會算出誰要付給誰。</div>'));
 }
 function memoV(){
-  return `<section class="card"><h3>備忘錄</h3>`+(D.memo.length?byT(D.memo).reverse().map(x=>`<div class="it" style="align-items:flex-start"><div style="flex:1;min-width:0">${x.text?`<span style="display:block">${esc(x.text)}</span>`:''}${x.img?`<img class="mimg" src="${x.img}" data-act="mi" data-i="${x.id}" alt="備忘圖片">`:''}</div><button class="x" data-act="dl" data-n="memo" data-i="${x.id}" aria-label="刪除">✕</button></div>`).join(''):'<div class="mut">訂房代號、集合地點、注意事項、截圖都可以記在這裡</div>')+
+  return `<section class="card"><h3>備忘錄</h3>`+(D.memo.length?byT(D.memo).reverse().map(x=>`<div class="it" style="align-items:flex-start"><div style="flex:1;min-width:0">${x.text?`<span style="display:block">${esc(x.text)}</span>`:''}${x.img?`<img class="mimg" src="${x.img}" data-act="mi" data-i="${x.id}" alt="備忘圖片">`:''}<div>${byTag(x,'新增：')}</div></div><button class="x" data-act="dl" data-n="memo" data-i="${x.id}" aria-label="刪除">✕</button></div>`).join(''):'<div class="mut">訂房代號、集合地點、注意事項、截圖都可以記在這裡</div>')+
   `<div class="f" style="margin-top:10px"><textarea id="mt" rows="3" placeholder="寫點什麼…" aria-label="備忘內容">${esc(memoDraft)}</textarea>${memoImg?`<div style="position:relative;display:inline-block;max-width:100%"><img class="mimg" src="${memoImg}" alt="預覽" style="max-height:140px;cursor:default"><button class="x" data-act="mx" style="position:absolute;top:10px;right:6px;background:rgba(0,0,0,.6);color:#fff;border-radius:99px" aria-label="移除圖片">✕</button></div>`:''}<div class="add" style="margin-top:0"><button class="x" data-act="mp" style="border:1.5px solid var(--ln)">📷 加圖片</button><button data-act="am" style="flex:1">新增備忘</button></div></div></section>`;
 }
 function openLb(src){const lb=$('#lb');lb.innerHTML='<button aria-label="關閉">✕</button><img alt="圖片">';lb.querySelector('img').src=src;lb.hidden=false}
@@ -553,16 +569,22 @@ function initExact(){
   if(!document.querySelector('.rei[data-lock="1"]'))D.people.forEach(p=>{const chip=document.querySelector('.xw[data-p="'+p.id+'"]'),cb=$('#xc_'+p.id);if(chip&&cb)cb.checked=chip.classList.contains('on')});
   redistExact();
 }
+const enforced=()=>bindReady&&BD.length>0&&D.people.length>0;
 function calcMe(){
-  const b=D.bindings.find(x=>x.dev===DEV);
-  me=b&&D.people.some(p=>p.id===b.id)?b.id:'';
+  BD=D.bindings.map(b=>({doc:b.id,person:b.person||b.id,dev:b.dev,type:b.type||'phone'}));
+  const b=BD.find(x=>x.dev===DEV&&D.people.some(p=>p.id===x.person));
+  me=b?b.person:'';
+  if(me)gateForce=false;
+  ro=enforced()&&!me;
 }
-function needGate(){return bindReady&&!me&&D.people.length>0&&!gateSkip}
+function needGate(){return !me&&D.people.length>0&&((enforced()&&!gateSkip)||gateForce)}
 function renderGate(){
   const g=$('#gate2');
   if(!needGate()){g.hidden=true;return}
-  const bound=new Set(D.bindings.map(b=>b.id));
-  g.innerHTML=`<div class="box"><h3>你是誰？</h3><div class="mut sm" style="margin-bottom:10px">請選擇你自己的名字。選好後會綁定在這支手機，之後不能自己更換，選錯的話請找管理者協助解綁。</div>`+byT(D.people).map(p=>bound.has(p.id)?`<button class="pc" disabled style="display:block;width:100%;margin:6px 0;opacity:.45;padding:10px">${esc(p.name)}（已被綁定）</button>`:`<button class="pc" data-act="bd" data-i="${p.id}" style="display:block;width:100%;margin:6px 0;padding:10px;font-size:15px">${esc(p.name)}</button>`).join('')+`<button class="x" data-act="bs" style="width:100%;margin-top:8px">先不選，只看看</button></div>`;
+  const phoneTaken=new Set(BD.filter(b=>b.type==='phone').map(b=>b.person));
+  g.innerHTML=`<div class="box"><h3>你是誰？</h3><div class="mut sm" style="margin-bottom:10px">請選擇你自己的名字。選好後會綁定在這個裝置（${DEVT==='phone'?'手機：每個人只能綁一支手機':'電腦：不限台數'}），之後不能自己更換，選錯的話請找管理者協助解綁。</div>`+byT(D.people).map(p=>{
+    const taken=DEVT==='phone'&&phoneTaken.has(p.id);
+    return taken?`<button class="pc" disabled style="display:block;width:100%;margin:6px 0;opacity:.45;padding:10px">${esc(p.name)}（已有手機綁定）</button>`:`<button class="pc" data-act="bd" data-i="${p.id}" style="display:block;width:100%;margin:6px 0;padding:10px;font-size:15px">${esc(p.name)}${DEVT==='pc'&&phoneTaken.has(p.id)?'<span class="mut sm">　已綁手機</span>':''}</button>`}).join('')+`<button class="x" data-act="bs" style="width:100%;margin-top:8px">先不選，只看看</button></div>`;
   g.hidden=false;
 }
 function admV(){
@@ -571,8 +593,7 @@ function admV(){
   const close='<button class="x" data-act="ax" style="border:1.5px solid var(--ln);margin-top:8px">關閉</button>';
   if(!noAdm&&!isAdm)return `<section class="card" style="margin:12px 0 0"><h3>🔒 管理者設定</h3><div class="mut sm">只有管理者可以使用這個區塊。</div>${close}</section>`;
   if(noAdm&&!me)return `<section class="card" style="margin:12px 0 0"><h3>🔒 管理者設定</h3><div class="mut sm">目前還沒有管理者。請先綁定自己的身分，才能設定管理者。</div>${close}</section>`;
-  const bmap={};D.bindings.forEach(b=>{bmap[b.id]=b});
-  return `<section class="card" style="margin:12px 0 0;border-color:var(--pu)"><h3>🔒 管理者設定</h3><div class="mut sm">${noAdm?'目前還沒有管理者，請先選出管理者（可多位）。':'管理者可以查看綁定狀態，並協助解綁。'}</div><div class="mut sm" style="margin-top:8px">管理者</div><div class="chips" style="margin:4px 0">${P.map(p=>`<button class="pc ${ad.includes(p.id)?'on':''}" data-act="ad" data-i="${p.id}">${esc(p.name)}</button>`).join('')}</div><div class="mut sm" style="margin-top:8px">綁定狀態</div>${P.map(p=>{const b=bmap[p.id];return `<div class="it"><span>${esc(p.name)}${ad.includes(p.id)?' 🔑':''}</span><span class="mut sm" style="flex:0 0 auto">${b?'已綁定':'未綁定'}</span>${b?`<button class="x" data-act="ub" data-i="${p.id}" style="border:1.5px solid var(--ln)">解綁</button>`:''}</div>`}).join('')}${close}</section>`;
+  return `<section class="card" style="margin:12px 0 0;border-color:var(--pu)"><h3>🔒 管理者設定</h3><div class="mut sm">${noAdm?'目前還沒有管理者，請先選出管理者（可多位）。':'管理者可以查看綁定狀態，並協助解綁。'}</div><div class="mut sm" style="margin-top:8px">管理者</div><div class="chips" style="margin:4px 0">${P.map(p=>`<button class="pc ${ad.includes(p.id)?'on':''}" data-act="ad" data-i="${p.id}">${esc(p.name)}</button>`).join('')}</div><div class="mut sm" style="margin-top:8px">綁定狀態（📱手機只能綁一支，💻電腦不限）</div>${P.map(p=>{const ph=BD.filter(b=>b.person===p.id&&b.type==='phone'),pc=BD.filter(b=>b.person===p.id&&b.type==='pc');return `<div class="it" style="flex-wrap:wrap"><span>${esc(p.name)}${ad.includes(p.id)?' 🔑':''}</span><span class="mut sm" style="flex:0 0 auto">📱${ph.length?'已綁':'未綁'}　💻${pc.length} 台</span>${ph.length?`<button class="x" data-act="ub" data-i="${p.id}" data-t="phone" style="border:1.5px solid var(--ln)">解綁手機</button>`:''}${pc.length?`<button class="x" data-act="ub" data-i="${p.id}" data-t="pc" style="border:1.5px solid var(--ln)">解綁電腦</button>`:''}</div>`}).join('')}${close}</section>`;
 }
 function updExs(){
   const ea=$('#ea');if(!ea)return;
@@ -601,7 +622,8 @@ function render(){
   $('#ppl').innerHTML=pplV();
   $('#xp').innerHTML=xpV();
   $('#adm').innerHTML=admV();
-  $('#whoami').textContent=me?'👤 '+((D.people.find(p=>p.id===me)||{}).name||''):'';
+  $('#whoami').innerHTML=me?'👤 '+esc((D.people.find(p=>p.id===me)||{}).name||'')+' · '+(DEVT==='phone'?'手機':'電腦'):(!enforced()&&bindReady&&D.people.length?'<button class="ghost" data-act="gk" style="padding:3px 10px;font-size:12px">綁定我的身分</button>':'');
+  $('#rob').innerHTML=ro?'<section class="card" style="margin:12px 0 0;border-color:var(--ac2);display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span>👀 目前是「只看看」模式，無法編輯。</span><button data-act="gk">前往綁定</button></section>':'';
   renderGate();
   const T=[['trip','行程'],['gear','裝備'],['food','美食'],['exp','記帳'],['memo','備忘']];
   $('#tabs').innerHTML=T.map(([k,v])=>`<button class="${tab===k?'on':''}" data-act="tab" data-t="${k}">${v}</button>`).join('');
@@ -619,6 +641,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='pe_n'
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act]');if(!b||!db)return;
   const a=b.dataset.act,d=b.dataset,v=id=>($('#'+id)||{value:''}).value.trim();
+  if(ro&&!VIEW.has(a)){toast(ROMSG,null);return}
   if(a==='tab'){tab=d.t;dayEdit=false;dayDraft=null;render()}
   else if(a==='ig'){ingOpen[d.k]=!ingOpen[d.k];render()}
   else if(a==='xe'){expOpen=expOpen===d.i?'':d.i;render()}
@@ -641,12 +664,17 @@ document.addEventListener('click',e=>{
   else if(a==='gs'){gearTab=d.k;render()}
   else if(a==='bd'){
     const p=D.people.find(x=>x.id===d.i);if(!p)return;
-    if(!confirm('你是「'+p.name+'」嗎？\n綁定後無法自行更換，需要管理者協助解綁。'))return;
-    const ref=C('bindings').doc(d.i);
-    db.runTransaction(async tx=>{const sn=await tx.get(ref);if(sn.exists)throw new Error('taken');tx.set(ref,{dev:DEV,t:Date.now()})}).then(()=>toast('已綁定為「'+p.name+'」',null)).catch(e=>toast(e&&e.message==='taken'?'這個名字剛剛已被別人綁定了，請選其他人':'綁定失敗，請稍後再試',null));
+    if(!confirm('你是「'+p.name+'」嗎？\n這是'+(DEVT==='phone'?'手機':'電腦')+'，綁定後無法自行更換，需要管理者協助解綁。'))return;
+    const fail=e=>toast(e&&e.message==='taken'?'這個名字剛剛已被別的手機綁定了，請選其他人':'綁定失敗，請稍後再試',null);
+    if(DEVT==='phone'){
+      const r1=C('bindings').doc('ph_'+d.i),r2=C('bindings').doc(d.i);
+      db.runTransaction(async tx=>{const s1=await tx.get(r1),s2=await tx.get(r2);if(s1.exists||s2.exists)throw new Error('taken');tx.set(r1,{person:d.i,dev:DEV,type:'phone',t:Date.now()})}).then(()=>toast('已綁定為「'+p.name+'」',null)).catch(fail);
+    }else{
+      C('bindings').doc('pc_'+DEV).set({person:d.i,dev:DEV,type:'pc',t:Date.now()}).then(()=>toast('已綁定為「'+p.name+'」',null)).catch(fail);
+    }
   }
-  else if(a==='bs'){gateSkip=true;try{sessionStorage.setItem('gskip_'+code,'1')}catch(e){}renderGate()}
-  else if(a==='gk'){gateSkip=false;try{sessionStorage.removeItem('gskip_'+code)}catch(e){}render()}
+  else if(a==='bs'){gateSkip=true;gateForce=false;try{sessionStorage.setItem('gskip_'+code,'1')}catch(e){}render()}
+  else if(a==='gk'){gateSkip=false;gateForce=true;try{sessionStorage.removeItem('gskip_'+code)}catch(e){}render()}
   else if(a==='ax'){admOpen=false;render()}
   else if(a==='ad'){
     const cur=(M.admins||[]).filter(id=>D.people.some(p=>p.id===id));
@@ -659,9 +687,10 @@ document.addEventListener('click',e=>{
   else if(a==='ub'){
     const ad=(M.admins||[]).filter(id=>D.people.some(p=>p.id===id));
     if(!ad.includes(me))return;
-    const p=D.people.find(x=>x.id===d.i);
-    if(!confirm('確定要解除「'+((p||{}).name||'這位')+'」的綁定嗎？他下次進來需要重新選擇身分。'))return;
-    del('bindings',d.i);
+    const p=D.people.find(x=>x.id===d.i),list=BD.filter(b=>b.person===d.i&&b.type===d.t);
+    if(!list.length)return;
+    if(!confirm('確定要解除「'+((p||{}).name||'這位')+'」的'+(d.t==='phone'?'手機':'電腦（共 '+list.length+' 台）')+'綁定嗎？對方下次進來需要重新選擇身分。'))return;
+    list.forEach(b=>del('bindings',b.doc));
   }
   else if(a==='po'){pplOpen=!pplOpen;render()}
   else if(a==='gop'){gearOpen=gearOpen===d.i?'':d.i;render()}
@@ -721,7 +750,7 @@ document.addEventListener('click',e=>{
   else if(a==='dp'){
     const pn0=(D.people.find(p=>p.id===d.i)||{}).name||'這位參加者';
     if(!confirm('確定移除「'+pn0+'」？他付款的費用和他自己加的私人裝備會一併刪除。'))return;
-    del('people',d.i);del('bindings',d.i);
+    del('people',d.i);BD.filter(b=>b.person===d.i).forEach(b=>del('bindings',b.doc));
     D.pitem.forEach(x=>{if(x.who===d.i)del('pitem',x.id)});
     D.exp.forEach(x=>{if(x.payer===d.i)del('exp',x.id);else if(x.who.includes(d.i))upd('exp',x.id,{who:x.who.filter(i=>i!==d.i)})});
   }
@@ -741,9 +770,9 @@ document.addEventListener('click',e=>{
 
 const hdr=()=>{[['nm','name'],['st','start'],['en','end'],['cu','cur']].forEach(([i,k])=>{const el=$('#'+i);if(el&&document.activeElement!==el)el.value=M[k]||''});
   const h=$('#hd');h.style.backgroundImage=M.cover?`linear-gradient(rgba(8,22,28,.5),rgba(8,22,28,.8)),url(${M.cover})`:'';h.classList.toggle('cv',!!M.cover);$('#cx').hidden=!M.cover;$('#cw').hidden=!M.cover};
-const saveMeta=p=>{Object.assign(M,p);hdr();render();wr(db.collection('trips').doc(code).set(p,{merge:true}))};
+const saveMeta=p=>{if(ro){roBlock();hdr();return}Object.assign(M,p);hdr();render();wr(db.collection('trips').doc(code).set(p,{merge:true}))};
 document.addEventListener('pointerdown',e=>{
-  const h=e.target.closest('.hd');if(!h||!db)return;
+  const h=e.target.closest('.hd');if(!h||!db||ro)return;
   e.preventDefault();
   const row=h.closest('.it'),box=row.parentNode;
   dragging=true;row.classList.add('drag');
@@ -783,6 +812,7 @@ $('#inv').onclick=()=>{const u=location.origin+location.pathname+'#'+encodeURICo
 function start(){
   $('#ver').textContent='版本 '+VERSION;
   try{DEV=localStorage.getItem('tripdev')||'';if(!DEV){DEV=uid()+uid();localStorage.setItem('tripdev',DEV)}}catch(e){DEV=DEV||uid()+uid()}
+  DEVT=detectType();
   try{gateSkip=sessionStorage.getItem('gskip_'+code)==='1'}catch(e){}
   $('#ver').onclick=()=>{clearTimeout(verT);verTaps++;verT=setTimeout(()=>{verTaps=0},2500);if(verTaps>=5){verTaps=0;admOpen=!admOpen;render()}};
   try{me=localStorage.getItem('tripme_'+code)||''}catch(e){}
