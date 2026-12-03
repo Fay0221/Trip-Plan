@@ -118,6 +118,9 @@ button,input,select,textarea{touch-action:manipulation}
 #lb[hidden]{display:none}#lb img{max-width:100%;max-height:100%;object-fit:contain;border-radius:8px}
 #lb button{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));right:14px;background:rgba(255,255,255,.22);color:#fff;font-size:18px;padding:6px 14px}
 .mimg{display:block;max-width:100%;max-height:240px;border-radius:8px;margin-top:6px;cursor:zoom-in;object-fit:cover}
+#gate2{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.78);display:flex;align-items:center;justify-content:center;padding:16px}
+#gate2[hidden]{display:none}
+#gate2 .box{background:var(--sf);color:var(--ink);border-radius:14px;padding:18px;max-width:420px;width:100%;max-height:90vh;overflow:auto}
 </style>
 </head>
 <body>
@@ -125,6 +128,7 @@ button,input,select,textarea{touch-action:manipulation}
 <!-- ⚠️ 第一步：把 Firebase 設定貼在這裡（教學見 README.md） -->
 <div id="toast" hidden role="status"></div>
 <div id="lb" hidden role="dialog" aria-label="封面圖片"></div>
+<div id="gate2" hidden role="dialog" aria-label="選擇身分"></div>
 <div id="app" hidden>
   <div class="head" id="hd">
     <input class="title" id="nm" placeholder="旅程名稱" aria-label="旅程名稱">
@@ -134,10 +138,11 @@ button,input,select,textarea{touch-action:manipulation}
       <label class="s">幣別<input id="cu" maxlength="6"></label>
     </div>
     <div class="row" style="margin-top:10px"><button id="cv" class="ghost">封面圖片</button><button id="cw" class="ghost" hidden>看大圖</button><button id="cx" class="ghost" hidden>移除</button><input type="file" id="cf" accept="image/*" hidden></div>
-    <div class="row" style="margin-top:10px;flex-wrap:wrap"><button id="inv" style="background:var(--ac2);color:#2a2000">複製邀請連結</button><button id="sw" style="background:transparent;border:1.5px solid currentColor;color:inherit">換旅程</button><button id="ex" class="ghost">匯出</button><span class="mut" id="sync" style="color:inherit;opacity:.8">連線中…</span></div>
+    <div class="row" style="margin-top:10px;flex-wrap:wrap"><button id="inv" style="background:var(--ac2);color:#2a2000">複製邀請連結</button><button id="sw" style="background:transparent;border:1.5px solid currentColor;color:inherit">換旅程</button><button id="ex" class="ghost">匯出</button><span id="whoami" style="font-size:13px;opacity:.9"></span><span class="mut" id="sync" style="color:inherit;opacity:.8">連線中…</span></div>
   </div>
   <div id="ppl"></div>
   <div id="xp"></div>
+  <div id="adm"></div>
   <div class="tabs" id="tabs"></div>
   <div id="view"></div>
   <p class="mut sm" id="ver" style="text-align:center;margin-top:28px"></p>
@@ -155,7 +160,7 @@ button,input,select,textarea{touch-action:manipulation}
 /* ===== 在這裡貼上你的 Firebase 設定 ===== */
 const CFG={apiKey:"AIzaSyDyUk-VMrg0YbBEgc_cueQSku8R1vZ5o_c",authDomain:"trip-plan-9cbe5.firebaseapp.com",projectId:"trip-plan-9cbe5",storageBucket:"trip-plan-9cbe5.firebasestorage.app",messagingSenderId:"42515293827",appId:"1:42515293827:web:a7f6fafa908f7c13081db6"};
 /* ======================================= */
-const VERSION='v1.48 · 2026-11-20';
+const VERSION='v1.49 · 2026-11-20';
 
 const $=s=>document.querySelector(s);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -170,9 +175,9 @@ const uid=()=>Math.random().toString(36).slice(2,9);
 const W='日一二三四五六';
 const pd=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
 const fk=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-let memoImg='',memoDraft='',editPpl='',dayDraft=null,expOpen='',ingOpen={},dayEdit=false,qtyEdit='',xpOpen=false,undo=null,undoT=0,expTab='add',splitMode='eq',pplOpen=false,gearOpen='',wishSel=[],editWish='',wishOpen='',editItem='',ownOpen='',editExp='',gearTab='shared',me='',dragging=false,code='',db=null,tab='trip',pend=false,selDay='',foodTab='eat';
+let DEV='',bindReady=false,gateSkip=false,admOpen=false,verTaps=0,verT=0,memoImg='',memoDraft='',editPpl='',dayDraft=null,expOpen='',ingOpen={},dayEdit=false,qtyEdit='',xpOpen=false,undo=null,undoT=0,expTab='add',splitMode='eq',pplOpen=false,gearOpen='',wishSel=[],editWish='',wishOpen='',editItem='',ownOpen='',editExp='',gearTab='shared',me='',dragging=false,code='',db=null,tab='trip',pend=false,selDay='',foodTab='eat';
 let M={name:'我們的旅程',start:'',end:'',cur:'NT$'};
-const D={settled:[],pitem:[],notes:[],items:[],gear:[],food:[],exp:[],memo:[],people:[]};
+const D={bindings:[],settled:[],pitem:[],notes:[],items:[],gear:[],food:[],exp:[],memo:[],people:[]};
 try{code=decodeURIComponent(location.hash.slice(1))||localStorage.getItem('tripcode')||''}catch(e){}
 
 const C=n=>db.collection('trips').doc(code).collection(n);
@@ -345,9 +350,9 @@ function gearV(){
   }
   if(!D.people.length)return tabs+'<div class="card empty">請先在上方「參加人員」加入，才能選擇你是誰。</div>';
   const who=D.people.find(p=>p.id===me);
-  if(!who)return tabs+`<section class="card"><h3>你是誰？</h3><div class="mut" style="margin-bottom:10px">選好後，這支手機會記住你的身分，這裡只會顯示你自己的私人清單。</div><div class="chips">${byT(D.people).map(p=>`<button data-act="me" data-i="${p.id}">${esc(p.name)}</button>`).join('')}</div></section>`;
+  if(!who)return tabs+`<section class="card"><h3>尚未綁定身分</h3><div class="mut sm" style="margin-bottom:10px">私人裝備需要先選擇你是誰，會綁定在這支手機。</div><button data-act="gk">選擇我的身分</button></section>`;
   const tpl=byT(D.pitem.filter(x=>!x.who)),mine=byT(D.pitem.filter(x=>x.who===me)),all=[...tpl,...mine],n=all.filter(pdone).length;
-  return tabs+`<section class="card"><h3>${esc(who.name)} 的裝備　${n}/${all.length}</h3><div class="mut sm" style="margin-bottom:6px">勾選只存你自己的，不影響別人。<button class="x" data-act="me0" style="padding:0 4px;font-size:13px;text-decoration:underline">換人</button></div>
+  return tabs+`<section class="card"><h3>${esc(who.name)} 的裝備　${n}/${all.length}</h3><div class="mut sm" style="margin-bottom:6px">勾選只存你自己的，不影響別人。</div>
   <div class="mut sm cat">共通範本（每個人都有，各自勾選）</div>`+(tpl.length?tpl.map(prow).join(''):'<div class="mut">還沒有項目，例如：換洗衣物、盥洗用品</div>')+addRow('pt','新增到共通範本（所有人都會看到）','agt')+
   `<div class="mut sm cat">我自己加的（預設只有你的畫面會顯示）</div>`+(mine.length?mine.map(prow).join(''):'<div class="mut">例如：個人藥品</div>')+addRow('pg','新增我自己的項目','agp')+'</section>';
 }
@@ -548,6 +553,27 @@ function initExact(){
   if(!document.querySelector('.rei[data-lock="1"]'))D.people.forEach(p=>{const chip=document.querySelector('.xw[data-p="'+p.id+'"]'),cb=$('#xc_'+p.id);if(chip&&cb)cb.checked=chip.classList.contains('on')});
   redistExact();
 }
+function calcMe(){
+  const b=D.bindings.find(x=>x.dev===DEV);
+  me=b&&D.people.some(p=>p.id===b.id)?b.id:'';
+}
+function needGate(){return bindReady&&!me&&D.people.length>0&&!gateSkip}
+function renderGate(){
+  const g=$('#gate2');
+  if(!needGate()){g.hidden=true;return}
+  const bound=new Set(D.bindings.map(b=>b.id));
+  g.innerHTML=`<div class="box"><h3>你是誰？</h3><div class="mut sm" style="margin-bottom:10px">請選擇你自己的名字。選好後會綁定在這支手機，之後不能自己更換，選錯的話請找管理者協助解綁。</div>`+byT(D.people).map(p=>bound.has(p.id)?`<button class="pc" disabled style="display:block;width:100%;margin:6px 0;opacity:.45;padding:10px">${esc(p.name)}（已被綁定）</button>`:`<button class="pc" data-act="bd" data-i="${p.id}" style="display:block;width:100%;margin:6px 0;padding:10px;font-size:15px">${esc(p.name)}</button>`).join('')+`<button class="x" data-act="bs" style="width:100%;margin-top:8px">先不選，只看看</button></div>`;
+  g.hidden=false;
+}
+function admV(){
+  if(!admOpen)return '';
+  const P=byT(D.people),ad=(M.admins||[]).filter(id=>D.people.some(p=>p.id===id)),isAdm=ad.includes(me),noAdm=!ad.length;
+  const close='<button class="x" data-act="ax" style="border:1.5px solid var(--ln);margin-top:8px">關閉</button>';
+  if(!noAdm&&!isAdm)return `<section class="card" style="margin:12px 0 0"><h3>🔒 管理者設定</h3><div class="mut sm">只有管理者可以使用這個區塊。</div>${close}</section>`;
+  if(noAdm&&!me)return `<section class="card" style="margin:12px 0 0"><h3>🔒 管理者設定</h3><div class="mut sm">目前還沒有管理者。請先綁定自己的身分，才能設定管理者。</div>${close}</section>`;
+  const bmap={};D.bindings.forEach(b=>{bmap[b.id]=b});
+  return `<section class="card" style="margin:12px 0 0;border-color:var(--pu)"><h3>🔒 管理者設定</h3><div class="mut sm">${noAdm?'目前還沒有管理者，請先選出管理者（可多位）。':'管理者可以查看綁定狀態，並協助解綁。'}</div><div class="mut sm" style="margin-top:8px">管理者</div><div class="chips" style="margin:4px 0">${P.map(p=>`<button class="pc ${ad.includes(p.id)?'on':''}" data-act="ad" data-i="${p.id}">${esc(p.name)}</button>`).join('')}</div><div class="mut sm" style="margin-top:8px">綁定狀態</div>${P.map(p=>{const b=bmap[p.id];return `<div class="it"><span>${esc(p.name)}${ad.includes(p.id)?' 🔑':''}</span><span class="mut sm" style="flex:0 0 auto">${b?'已綁定':'未綁定'}</span>${b?`<button class="x" data-act="ub" data-i="${p.id}" style="border:1.5px solid var(--ln)">解綁</button>`:''}</div>`}).join('')}${close}</section>`;
+}
 function updExs(){
   const ea=$('#ea');if(!ea)return;
   const sp=$('#sp'),m=sp?sp.dataset.m:'eq';
@@ -571,8 +597,12 @@ document.addEventListener('input',e=>{
 });
 function render(){
   if(dayEdit&&dayDraft)collectDraft();
+  calcMe();
   $('#ppl').innerHTML=pplV();
   $('#xp').innerHTML=xpV();
+  $('#adm').innerHTML=admV();
+  $('#whoami').textContent=me?'👤 '+((D.people.find(p=>p.id===me)||{}).name||''):'';
+  renderGate();
   const T=[['trip','行程'],['gear','裝備'],['food','美食'],['exp','記帳'],['memo','備忘']];
   $('#tabs').innerHTML=T.map(([k,v])=>`<button class="${tab===k?'on':''}" data-act="tab" data-t="${k}">${v}</button>`).join('');
   $('#view').innerHTML=({trip:tripV,gear:gearV,food:foodV,exp:expV,memo:memoV})[tab]();
@@ -609,6 +639,30 @@ document.addEventListener('click',e=>{
   else if(a==='qs'){const val=($('#qe')||{value:''}).value.trim();upd(d.n,d.i,d.n==='gear'?{qty:val}:{qty:val,qm:true});qtyEdit='';render()}
   else if(a==='ft'){foodTab=d.k;render()}
   else if(a==='gs'){gearTab=d.k;render()}
+  else if(a==='bd'){
+    const p=D.people.find(x=>x.id===d.i);if(!p)return;
+    if(!confirm('你是「'+p.name+'」嗎？\n綁定後無法自行更換，需要管理者協助解綁。'))return;
+    const ref=C('bindings').doc(d.i);
+    db.runTransaction(async tx=>{const sn=await tx.get(ref);if(sn.exists)throw new Error('taken');tx.set(ref,{dev:DEV,t:Date.now()})}).then(()=>toast('已綁定為「'+p.name+'」',null)).catch(e=>toast(e&&e.message==='taken'?'這個名字剛剛已被別人綁定了，請選其他人':'綁定失敗，請稍後再試',null));
+  }
+  else if(a==='bs'){gateSkip=true;try{sessionStorage.setItem('gskip_'+code,'1')}catch(e){}renderGate()}
+  else if(a==='gk'){gateSkip=false;try{sessionStorage.removeItem('gskip_'+code)}catch(e){}render()}
+  else if(a==='ax'){admOpen=false;render()}
+  else if(a==='ad'){
+    const cur=(M.admins||[]).filter(id=>D.people.some(p=>p.id===id));
+    if(cur.length&&!cur.includes(me))return;
+    if(!cur.length&&!me)return;
+    const arr=cur.includes(d.i)?cur.filter(x=>x!==d.i):[...cur,d.i];
+    if(!arr.length){toast('至少要保留一位管理者',null);return}
+    saveMeta({admins:arr});
+  }
+  else if(a==='ub'){
+    const ad=(M.admins||[]).filter(id=>D.people.some(p=>p.id===id));
+    if(!ad.includes(me))return;
+    const p=D.people.find(x=>x.id===d.i);
+    if(!confirm('確定要解除「'+((p||{}).name||'這位')+'」的綁定嗎？他下次進來需要重新選擇身分。'))return;
+    del('bindings',d.i);
+  }
   else if(a==='po'){pplOpen=!pplOpen;render()}
   else if(a==='gop'){gearOpen=gearOpen===d.i?'':d.i;render()}
   else if(a==='got'){const x=D.gear.find(f=>f.id===d.i);if(!x)return;const cur=Array.isArray(x.ppl)?x.ppl:[];upd('gear',x.id,{ppl:cur.includes(d.p)?cur.filter(i=>i!==d.p):[...cur,d.p]})}
@@ -667,7 +721,7 @@ document.addEventListener('click',e=>{
   else if(a==='dp'){
     const pn0=(D.people.find(p=>p.id===d.i)||{}).name||'這位參加者';
     if(!confirm('確定移除「'+pn0+'」？他付款的費用和他自己加的私人裝備會一併刪除。'))return;
-    del('people',d.i);
+    del('people',d.i);del('bindings',d.i);
     D.pitem.forEach(x=>{if(x.who===d.i)del('pitem',x.id)});
     D.exp.forEach(x=>{if(x.payer===d.i)del('exp',x.id);else if(x.who.includes(d.i))upd('exp',x.id,{who:x.who.filter(i=>i!==d.i)})});
   }
@@ -728,6 +782,9 @@ $('#inv').onclick=()=>{const u=location.origin+location.pathname+'#'+encodeURICo
 
 function start(){
   $('#ver').textContent='版本 '+VERSION;
+  try{DEV=localStorage.getItem('tripdev')||'';if(!DEV){DEV=uid()+uid();localStorage.setItem('tripdev',DEV)}}catch(e){DEV=DEV||uid()+uid()}
+  try{gateSkip=sessionStorage.getItem('gskip_'+code)==='1'}catch(e){}
+  $('#ver').onclick=()=>{clearTimeout(verT);verTaps++;verT=setTimeout(()=>{verTaps=0},2500);if(verTaps>=5){verTaps=0;admOpen=!admOpen;render()}};
   try{me=localStorage.getItem('tripme_'+code)||''}catch(e){}
   $('#gate').hidden=true;$('#app').hidden=false;
   try{localStorage.setItem('tripcode',code)}catch(e){}
@@ -736,7 +793,7 @@ function start(){
   const ok=()=>{clearTimeout(tm);$('#sync').textContent='已同步'};
   const er=()=>{clearTimeout(tm);$('#sync').textContent='讀取失敗，請檢查 Firebase 設定與規則'};
   db.collection('trips').doc(code).onSnapshot({includeMetadataChanges:true},s=>{if(s.metadata.fromCache)$('#sync').textContent='⚠️ 只讀到本機暫存，尚未連上雲端';else if(!/儲存|⚠️ 超過/.test($('#sync').textContent))ok();if(s.exists)Object.assign(M,s.data());hdr();rerender()},er);
-  Object.keys(D).forEach(n=>C(n).onSnapshot(q=>{D[n]=q.docs.map(d=>({...d.data(),id:d.id}));rerender()},er));
+  Object.keys(D).forEach(n=>C(n).onSnapshot(q=>{if(n==='bindings')bindReady=true;D[n]=q.docs.map(d=>({...d.data(),id:d.id}));rerender()},er));
   hdr();render();
 }
 function boot(){
