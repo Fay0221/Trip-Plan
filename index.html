@@ -139,6 +139,7 @@ button,input,select,textarea{touch-action:manipulation}
     </div>
     <div class="row" style="margin-top:10px"><button id="cv" class="ghost">封面圖片</button><button id="cw" class="ghost" hidden>看大圖</button><button id="cx" class="ghost" hidden>移除</button><input type="file" id="cf" accept="image/*" hidden></div>
     <div class="row" style="margin-top:10px;flex-wrap:wrap"><button id="inv" style="background:var(--ac2);color:#2a2000">複製邀請連結</button><button id="sw" style="background:transparent;border:1.5px solid currentColor;color:inherit">換旅程</button><button id="ex" class="ghost">匯出</button><span id="whoami" style="font-size:13px;opacity:.9"></span><span class="mut" id="sync" style="color:inherit;opacity:.8">連線中…</span></div>
+    <div id="mby" style="font-size:12px;opacity:.75;margin-top:6px"></div>
   </div>
   <div id="rob"></div>
   <div id="ppl"></div>
@@ -161,7 +162,7 @@ button,input,select,textarea{touch-action:manipulation}
 /* ===== 在這裡貼上你的 Firebase 設定 ===== */
 const CFG={apiKey:"AIzaSyDyUk-VMrg0YbBEgc_cueQSku8R1vZ5o_c",authDomain:"trip-plan-9cbe5.firebaseapp.com",projectId:"trip-plan-9cbe5",storageBucket:"trip-plan-9cbe5.firebasestorage.app",messagingSenderId:"42515293827",appId:"1:42515293827:web:a7f6fafa908f7c13081db6"};
 /* ======================================= */
-const VERSION='v1.50 · 2026-11-20';
+const VERSION='v1.51 · 2026-11-20';
 
 const $=s=>document.querySelector(s);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -177,8 +178,8 @@ const W='日一二三四五六';
 const pd=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
 const fk=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 let ro=false,gateForce=false,BD=[],DEVT='pc',DEV='',bindReady=false,gateSkip=false,admOpen=false,verTaps=0,verT=0,memoImg='',memoDraft='',editPpl='',dayDraft=null,expOpen='',ingOpen={},dayEdit=false,qtyEdit='',xpOpen=false,undo=null,undoT=0,expTab='add',splitMode='eq',pplOpen=false,gearOpen='',wishSel=[],editWish='',wishOpen='',editItem='',ownOpen='',editExp='',gearTab='shared',me='',dragging=false,code='',db=null,tab='trip',pend=false,selDay='',foodTab='eat';
-let M={name:'我們的旅程',start:'',end:'',cur:'NT$'};
-const D={bindings:[],settled:[],pitem:[],notes:[],items:[],gear:[],food:[],exp:[],memo:[],people:[]};
+let M={name:'我們的旅程',start:'',end:'',cur:'NTD'};
+const D={log:[],bindings:[],settled:[],pitem:[],notes:[],items:[],gear:[],food:[],exp:[],memo:[],people:[]};
 try{code=decodeURIComponent(location.hash.slice(1))||localStorage.getItem('tripcode')||''}catch(e){}
 
 const C=n=>db.collection('trips').doc(code).collection(n);
@@ -189,7 +190,15 @@ const roBlock=()=>{toast(ROMSG,null);return Promise.resolve()};
 const meta=()=>me?{by:me,at:Date.now()}:{};
 const put=(n,id,d)=>ro?roBlock():wr(C(n).doc(id).set({...d,...meta()}));
 const upd=(n,id,d)=>ro?roBlock():wr(C(n).doc(id).update({...d,...meta()}));
-const del=(n,id)=>ro?roBlock():wr(C(n).doc(id).delete());
+const collLabel=(n,x)=>n==='food'?(x&&x.kind==='eat'?'心願清單':'食材採買'):({items:'行程',gear:'共同裝備',exp:'費用',memo:'備忘',pitem:'私人裝備',people:'參加人員',bindings:'綁定'}[n]||n);
+const logAct=(act,lab,name)=>{C('log').doc(uid()).set({act,lab,name:name||'',by:me||'',at:Date.now()}).catch(()=>{})};
+const del=(n,id,quiet)=>{
+  if(ro)return roBlock();
+  const x=(D[n]||[]).find(q=>q.id===id);
+  const p=wr(C(n).doc(id).delete());
+  if(!quiet&&n!=='log'&&x)logAct('刪除',collLabel(n,x),x.text||x.title||x.name||(x.img?'圖片備忘':''));
+  return p;
+};
 const putm=(n,id,d)=>ro?roBlock():wr(C(n).doc(id).set({...d,...meta()},{merge:true}));
 const VIEW=new Set(['tab','sd','ft','gs','es','xe','ig','po','mi','bd','bs','gk','ax','xo','xd','xc']);
 const fmtAt=t=>{try{return new Date(t).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})}catch(e){return ''}};
@@ -251,7 +260,7 @@ const addRow=(id,ph,act,extra='')=>`<div class="add">${extra}<input id="${id}" p
 
 const wrow=x=>{if(editWish===x.id)return `<div class="it" data-i="${x.id}" style="flex-wrap:wrap"><input id="wq_t" value="${esc(x.text)}" aria-label="名稱" style="flex:1 1 100%"><input id="wq_u" value="${esc(x.url||'')}" placeholder="網址（可留空）" aria-label="網址" style="flex:1 1 100%"><input id="wq_h" value="${esc(x.hours||'')}" placeholder="營業時間（可留空，例如 10:00–18:00，週一公休）" aria-label="營業時間" style="flex:1 1 100%"><button data-act="ws" data-i="${x.id}">儲存</button><button class="x" data-act="wc" style="border:1.5px solid var(--ln)">取消</button></div>`;
   const ow=(Array.isArray(x.ppl)?x.ppl:[]).filter(id=>D.people.some(p=>p.id===id));
-  return `<div class="it" data-i="${x.id}" style="flex-wrap:wrap">${HD}<input type="checkbox" data-act="tg" data-n="food" data-i="${x.id}" ${x.done?'checked':''} aria-label="完成"><span class="${x.done?'done':''}">${esc(x.text)}</span>${lkb(x.url)}<button class="owb ${ow.length?'has':''}" data-act="wp" data-i="${x.id}" aria-label="選擇人員">${ow.length?ow.map(id=>nm(id)).join('、'):'＋人員'}</button><button class="x" data-act="we" data-i="${x.id}" aria-label="編輯名稱">✎</button><button class="x" data-act="dl" data-n="food" data-i="${x.id}" aria-label="刪除">✕</button>${x.hours?`<div class="mut sm" style="flex:0 0 100%;padding-left:48px;margin-top:-4px">🕒 ${esc(x.hours)}</div>`:''}`+(wishOpen===x.id?(D.people.length?`<div class="chips" style="flex:0 0 100%;margin:2px 0 4px 28px">${byT(D.people).map(p=>`<button class="pc ${ow.includes(p.id)?'on':''}" data-act="wt" data-i="${x.id}" data-p="${p.id}">${esc(p.name)}</button>`).join('')}</div>`:'<div class="mut sm" style="flex:0 0 100%">請先在上方「參加人員」加入</div>'):'')+'</div>';
+  return `<div class="it" data-i="${x.id}" style="flex-wrap:wrap">${HD}<input type="checkbox" data-act="tg" data-n="food" data-i="${x.id}" ${x.done?'checked':''} aria-label="完成"><span class="${x.done?'done':''}">${esc(x.text)}</span>${lkb(x.url)}<button class="owb ${ow.length?'has':''}" data-act="wp" data-i="${x.id}" aria-label="選擇人員">${ow.length?ow.map(id=>nm(id)).join('、'):'＋人員'}</button><button class="x" data-act="we" data-i="${x.id}" aria-label="編輯名稱">✎</button><button class="x" data-act="dl" data-n="food" data-i="${x.id}" aria-label="刪除">✕</button>${x.hours?`<div class="mut sm" style="flex:0 0 100%;padding-left:48px;margin-top:-4px">🕒 ${esc(x.hours)}</div>`:''}${x.by?`<div style="flex:0 0 100%;padding-left:48px;margin-top:-2px">${byTag(x,'✎ ')}</div>`:''}`+(wishOpen===x.id?(D.people.length?`<div class="chips" style="flex:0 0 100%;margin:2px 0 4px 28px">${byT(D.people).map(p=>`<button class="pc ${ow.includes(p.id)?'on':''}" data-act="wt" data-i="${x.id}" data-p="${p.id}">${esc(p.name)}</button>`).join('')}</div>`:'<div class="mut sm" style="flex:0 0 100%">請先在上方「參加人員」加入</div>'):'')+'</div>';
 };
 const MEAL={b:'早餐',l:'午餐',s:'點心',d:'晚餐',n:'宵夜'};
 const staysOf=nd=>nd.stays&&nd.stays.length?nd.stays:['stay'];
@@ -282,7 +291,7 @@ function syncMealExp(notes){
     if(!ex)put('exp',id,{...w,t:Date.now()});
     else if(ex.title!==w.title||ex.amt!==w.amt||ex.payer!==w.payer||(ex.mode||'')!==w.mode||JSON.stringify(ex.ex||{})!==JSON.stringify(w.ex)||JSON.stringify(ex.w||{})!==JSON.stringify(w.w)||ex.date!==w.date||JSON.stringify(ex.who)!==JSON.stringify(w.who))put('exp',id,{...w,t:ex.t||Date.now()});
   });
-  have.forEach(x=>{if(!want[x.id])del('exp',x.id)});
+  have.forEach(x=>{if(!want[x.id])del('exp',x.id,true)});
 }
 const autoId=k=>'a'+[...k].reduce((h,ch)=>(h*31+ch.charCodeAt(0))>>>0,7).toString(36);
 function ingCounts(notes){
@@ -300,7 +309,7 @@ function syncIng(notes){
     if(!ex)put('food',autoId(k),{kind:'buy',text:name[k],qty:String(cnt[k]),cat:'',done:false,auto:true,t:Date.now()});
     else if(ex.auto&&!ex.qm&&String(ex.qty)!==String(cnt[k]))upd('food',ex.id,{qty:String(cnt[k])});
   });
-  buys.forEach(x=>{if(x.auto&&!x.qm&&!x.done&&cnt[key(x)]===undefined)del('food',x.id)});
+  buys.forEach(x=>{if(x.auto&&!x.qm&&!x.done&&cnt[key(x)]===undefined)del('food',x.id,true)});
 }
 const saveNote=p=>{putm('notes',selDay,p);const has=D.notes.some(n=>n.id===selDay);const nn=has?D.notes.map(n=>n.id===selDay?{...n,...p}:n):[...D.notes,{id:selDay,...p}];syncIng(nn);syncMealExp(nn)};
 const itemEdit=t=>`<div class="it" style="flex-direction:column;align-items:stretch;gap:6px"><div class="add" style="margin:0"><input type="time" id="ei_t" value="${esc(t.time||'')}" aria-label="時間"><input id="ei_x" value="${esc(t.text)}" aria-label="行程內容"></div><input id="ei_u" value="${esc(t.url||'')}" placeholder="網址（可留空）" aria-label="網址"><input id="ei_h" value="${esc(t.hours||'')}" placeholder="營業時間（可留空，例如 10:00–18:00，週一公休）" aria-label="營業時間"><div class="add" style="margin:0"><button data-act="is" data-i="${t.id}">儲存</button><button class="x" data-act="ic" style="border:1.5px solid var(--ln)">取消</button></div></div>`;
@@ -352,10 +361,10 @@ function tripV(){
   `<div class="fw" style="margin-top:10px"><div class="add" style="margin-top:0"><input type="time" id="t_${k}" aria-label="時間"><input id="x_${k}" placeholder="去哪裡、做什麼" aria-label="行程內容"><button data-act="ai" data-d="${k}">加入</button></div><div class="urlrow" style="margin-left:0"><input id="w_${k}" placeholder="網址（可留空）" aria-label="網址"><input id="h_${k}" placeholder="營業時間（可留空，例如 10:00–18:00，週一公休）" aria-label="營業時間" style="margin-top:6px"></div></div></section>`;
 }
 const pdone=x=>!!(x.done&&typeof x.done==='object'&&x.done[me]);
-const prow=x=>`<div class="it"><input type="checkbox" data-act="tp" data-i="${x.id}" ${pdone(x)?'checked':''} aria-label="完成"><span class="${pdone(x)?'done':''}">${esc(x.text)}</span><button class="x" data-act="dl" data-n="pitem" data-i="${x.id}" aria-label="刪除">✕</button></div>`;
+const prow=x=>`<div class="it" style="flex-wrap:wrap"><input type="checkbox" data-act="tp" data-i="${x.id}" ${pdone(x)?'checked':''} aria-label="完成"><span class="${pdone(x)?'done':''}">${esc(x.text)}</span><button class="x" data-act="dl" data-n="pitem" data-i="${x.id}" aria-label="刪除">✕</button>${!x.who&&x.by?`<div style="flex:0 0 100%;padding-left:28px;margin-top:-2px">${byTag(x,'新增：')}</div>`:''}</div>`;
 const grow=x=>{const ow=(Array.isArray(x.ppl)?x.ppl:[]).filter(id=>id==='vendor'||D.people.some(p=>p.id===id));
   const lab=id=>id==='vendor'?'廠商':nm(id);
-  return `<div class="it sm" data-i="${x.id}" style="flex-wrap:wrap"><input type="checkbox" data-act="tg" data-n="gear" data-i="${x.id}" ${x.done?'checked':''} aria-label="完成"><span class="${x.done?'done':''}">${esc(x.text)}</span>${qtyCell('gear',x)}<button class="owb ${ow.length?'has':''}" data-act="gop" data-i="${x.id}" aria-label="誰負責">${ow.length?ow.map(lab).join('、'):'＋負責'}</button><button class="x" data-act="dl" data-n="gear" data-i="${x.id}" aria-label="刪除">✕</button>`+(gearOpen===x.id?`<div class="chips" style="flex:0 0 100%;margin:2px 0 4px 22px">${byT(D.people).map(p=>`<button class="pc ${ow.includes(p.id)?'on':''}" data-act="got" data-i="${x.id}" data-p="${p.id}">${esc(p.name)}</button>`).join('')}<button class="pc ${ow.includes('vendor')?'on':''}" data-act="got" data-i="${x.id}" data-p="vendor">廠商</button></div>`:'')+'</div>'};
+  return `<div class="it sm" data-i="${x.id}" style="flex-wrap:wrap"><input type="checkbox" data-act="tg" data-n="gear" data-i="${x.id}" ${x.done?'checked':''} aria-label="完成"><span class="${x.done?'done':''}">${esc(x.text)}</span>${qtyCell('gear',x)}<button class="owb ${ow.length?'has':''}" data-act="gop" data-i="${x.id}" aria-label="誰負責">${ow.length?ow.map(lab).join('、'):'＋負責'}</button><button class="x" data-act="dl" data-n="gear" data-i="${x.id}" aria-label="刪除">✕</button>${x.by?`<div style="flex:0 0 100%;padding-left:22px;margin-top:-2px">${byTag(x,'✎ ')}</div>`:''}`+(gearOpen===x.id?`<div class="chips" style="flex:0 0 100%;margin:2px 0 4px 22px">${byT(D.people).map(p=>`<button class="pc ${ow.includes(p.id)?'on':''}" data-act="got" data-i="${x.id}" data-p="${p.id}">${esc(p.name)}</button>`).join('')}<button class="pc ${ow.includes('vendor')?'on':''}" data-act="got" data-i="${x.id}" data-p="vendor">廠商</button></div>`:'')+'</div>'};
 function gearV(){
   if(ro&&gearTab==='mine')gearTab='shared';
   const T=ro?[['shared','共同裝備']]:[['shared','共同裝備'],['mine','私人裝備']];
@@ -376,7 +385,7 @@ const CT=()=>[...(M.cats&&M.cats.length?M.cats:['蔬菜','調味','肉']).filter
 const catOf=x=>CT().includes(x.cat)?x.cat:'其他';
 const ownOf=x=>x.own&&D.people.some(p=>p.id===x.own)?x.own:'';
 let buyCat='',catEdit=false;
-const buyRow=x=>`<div class="it sm" data-i="${x.id}">${HD}<input type="checkbox" data-act="tg" data-n="food" data-i="${x.id}" ${x.done?'checked':''} aria-label="完成"><span class="${x.done?'done':''}">${x.auto?'🍳 ':''}${esc(x.text)}</span>${qtyCell('food',x)}<select class="ci" data-i="${x.id}" aria-label="負責人"><option value="">未分配</option>${byT(D.people).map(p=>`<option value="${p.id}" ${ownOf(x)===p.id?'selected':''}>${esc(p.name)}</option>`).join('')}</select><button class="x" data-act="dl" data-n="food" data-i="${x.id}" aria-label="刪除">✕</button></div>`;
+const buyRow=x=>`<div class="it sm" data-i="${x.id}" style="flex-wrap:wrap">${HD}<input type="checkbox" data-act="tg" data-n="food" data-i="${x.id}" ${x.done?'checked':''} aria-label="完成"><span class="${x.done?'done':''}">${x.auto?'🍳 ':''}${esc(x.text)}</span>${qtyCell('food',x)}<select class="ci" data-i="${x.id}" aria-label="負責人"><option value="">未分配</option>${byT(D.people).map(p=>`<option value="${p.id}" ${ownOf(x)===p.id?'selected':''}>${esc(p.name)}</option>`).join('')}</select><button class="x" data-act="dl" data-n="food" data-i="${x.id}" aria-label="刪除">✕</button>${x.by?`<div style="flex:0 0 100%;padding-left:46px;margin-top:-2px">${byTag(x,'✎ ')}</div>`:''}</div>`;
 function foodV(){
   const T=[['eat','心願清單','想吃的店或料理（吃過就勾選）'],['buy','食材採買','要買什麼（買好就勾選）']];
   const [k,title,ph]=T.find(x=>x[0]===foodTab)||T[0];
@@ -402,7 +411,7 @@ function expV(){
   <div class="rl">${P.map(p=>`<div class="spr"><label>${esc(p.name)}</label><input class="rwi" id="rw_${p.id}" type="number" inputmode="decimal" step="any" min="0" value="${dw(p)}" aria-label="${esc(p.name)}比例"></div>`).join('')}<div class="mut sm">預設是參加人員的分攤比重，這裡只改這一筆</div></div></div>
   <div class="ex2l"><div class="mut sm" style="margin:4px 0">上面填總金額，勾選要分攤的人，會自動平均；改某個人的金額後，剩下的人會自動重新分配</div>${P.map(p=>{const ev=E&&E.mode==='exact'&&E.ex&&E.ex[p.id]>0?E.ex[p.id]:'';const on=E?(E.mode==='exact'?ev!=='':E.who.includes(p.id)):false;return `<div class="spr"><label><input type="checkbox" class="xc" id="xc_${p.id}" data-p="${p.id}" ${on?'checked':''}>${esc(p.name)}</label><input class="rei" id="re_${p.id}" data-lock="${ev!==''?1:0}" type="number" inputmode="decimal" step="any" min="0" value="${ev}" placeholder="金額" aria-label="${esc(p.name)}金額"></div>`}).join('')}<button class="x" data-act="xz" style="padding:2px 0;font-size:13px;color:var(--ac)">↻ 全部重新平均</button><div class="mut sm" id="exs"></div></div></div>
   <p class="err" id="err"></p><button data-act="ae">${E?'儲存修改':'新增費用'}</button>${E?'<button class="x" data-act="ec" style="border:1.5px solid var(--ln)">取消編輯</button>':''}</div></section>`;
-  const list=`<section class="card"><h3>費用明細</h3><div class="mut">總花費</div><div class="big">${money(tot)}</div>`+(D.exp.length?byT(D.exp).reverse().map(x=>`<div class="ex" style="flex-wrap:wrap"><div data-act="xe" data-i="${x.id}" style="cursor:pointer"><div>${esc(x.title)} <span class="mut sm">${expOpen===x.id?'▴':'▾'}</span></div><div class="mut">${nm(x.payer)} 先付 ‧ ${x.who.length} 人分攤${x.mode==='ratio'?' ‧ 比例':x.mode==='exact'?' ‧ 指定':''}${x.auto?' ‧ 📅來自行程，請到行程修改':''}</div></div><strong>${money(Math.round(x.amt*100))}</strong>${x.auto?'':`<button class="x" data-act="ee" data-i="${x.id}" aria-label="編輯">✎</button><button class="x" data-act="dl" data-n="exp" data-i="${x.id}" aria-label="刪除">✕</button>`}${expOpen===x.id?`<div class="mut sm" style="flex:0 0 100%;padding:4px 0 2px">${x.mode==='ratio'?'比例分攤':x.mode==='exact'?'指定分攤':'平均分攤'}：${Object.entries(shares(x)).map(([id,v])=>nm(id)+' '+money(v)).join('、')}${x.by?'<br>'+byTag(x,'最後修改：'):''}</div>`:''}</div>`).join(''):'<div class="mut">還沒有任何費用</div>')+'</section>';
+  const list=`<section class="card"><h3>費用明細</h3><div class="mut">總花費</div><div class="big">${money(tot)}</div>`+(D.exp.length?byT(D.exp).reverse().map(x=>`<div class="ex" style="flex-wrap:wrap"><div data-act="xe" data-i="${x.id}" style="cursor:pointer"><div>${esc(x.title)} <span class="mut sm">${expOpen===x.id?'▴':'▾'}</span></div><div class="mut">${nm(x.payer)} 先付 ‧ ${x.who.length} 人分攤${x.mode==='ratio'?' ‧ 比例':x.mode==='exact'?' ‧ 指定':''}${x.auto?' ‧ 📅來自行程，請到行程修改':''}${x.by?' ‧ ✎ '+nm(x.by):''}</div></div><strong>${money(Math.round(x.amt*100))}</strong>${x.auto?'':`<button class="x" data-act="ee" data-i="${x.id}" aria-label="編輯">✎</button><button class="x" data-act="dl" data-n="exp" data-i="${x.id}" aria-label="刪除">✕</button>`}${expOpen===x.id?`<div class="mut sm" style="flex:0 0 100%;padding:4px 0 2px">${x.mode==='ratio'?'比例分攤':x.mode==='exact'?'指定分攤':'平均分攤'}：${Object.entries(shares(x)).map(([id,v])=>nm(id)+' '+money(v)).join('、')}${x.by?'<br>'+byTag(x,'最後修改：'):''}</div>`:''}</div>`).join(''):'<div class="mut">還沒有任何費用</div>')+'</section>';
   let st='';
   if(D.exp.length){
     const r=calc();
@@ -411,7 +420,7 @@ function expV(){
     const doneN=r.tr.filter(t=>stOf(t)==='ok').length;
     const grp=id=>{const m=(r.members[id]||[id]).filter(x=>x!==id);return nm(id)+(m.length?`<small style="display:inline;margin-left:4px">（含 ${m.map(nm).join('、')}）</small>`:'')};
     const proxyCard=`<section class="card"><h3>代付設定</h3><div class="mut sm" style="margin-bottom:6px">例如小華的款項由小明一起處理，結算時就會併在小明那一筆。</div>`+P.map(p=>`<div class="it"><span>${esc(p.name)} 的款項</span><select class="px" data-i="${p.id}" aria-label="${esc(p.name)}代付"><option value="">自己處理</option>${P.filter(q=>q.id!==p.id).map(q=>`<option value="${q.id}" ${(M.proxy||{})[p.id]===q.id?'selected':''}>交給 ${esc(q.name)}</option>`).join('')}</select></div>`).join('')+'</section>';
-    st=`<h3 style="margin:16px 2px 10px">該付給誰　已結清 ${doneN}/${r.tr.length}</h3>`+(r.tr.length?r.tr.map(t=>{const z=stOf(t);return `<div class="tk ${z==='ok'?'paid':''}"><div class="p"><small>付給</small>${grp(t.from)} → ${grp(t.to)}<br><button class="x" data-act="st" data-f="${t.from}" data-t="${t.to}" data-v="${t.v}" style="padding:2px 0;font-size:13px">${z==='ok'?'✓ 已結清（點一下取消）':z==='chg'?'金額有變動，點一下重新標示結清':'標示結清'}</button></div><div class="a">${money(t.v)}</div></div>`}).join(''):'<div class="card empty">大家剛好打平。</div>')+
+    st=`<h3 style="margin:16px 2px 10px">該付給誰　已結清 ${doneN}/${r.tr.length}</h3>`+(r.tr.length?r.tr.map(t=>{const z=stOf(t);return `<div class="tk ${z==='ok'?'paid':''}"><div class="p"><small>付給</small>${grp(t.from)} → ${grp(t.to)}<br><button class="x" data-act="st" data-f="${t.from}" data-t="${t.to}" data-v="${t.v}" style="padding:2px 0;font-size:13px">${z==='ok'?'✓ 已結清（點一下取消）':z==='chg'?'金額有變動，點一下重新標示結清':'標示結清'}</button>${(D.settled.find(q=>q.id===t.from+'_'+t.to)||{}).by?'<br>'+byTag(D.settled.find(q=>q.id===t.from+'_'+t.to),'標示：'):''}</div><div class="a">${money(t.v)}</div></div>`}).join(''):'<div class="card empty">大家剛好打平。</div>')+
     `<section class="card"><h3>每人明細</h3><div style="overflow-x:auto"><table><tr><th>姓名</th><th>已付</th><th>應分攤</th><th>差額</th></tr>${rows}</table></div></section>`+proxyCard;
   }
   const T=[['add','新增費用'],['list','費用明細'],['set','結算']];
@@ -435,7 +444,7 @@ document.addEventListener('input',e=>{if(e.target.id==='dw')fit(e.target)});
 function pplV(){
   const P=byT(D.people),open=pplOpen||!P.length,wt=p=>p.w!=null?p.w:1;
   return `<section class="card" style="margin:12px 0 0;padding:10px 14px"><button class="x" data-act="po" style="width:100%;text-align:left;padding:0;color:var(--ink);font-weight:700">👥 參加人員（${P.length}）<span style="font-weight:400;font-size:13px;color:var(--mut)">　${open?(P.length?'收起 ▴':''):'展開 ▾'}</span></button>`+
-  (open?`<div style="margin:8px 0 4px">${P.map(p=>editPpl===p.id?`<div class="it"><input id="pe_n" value="${esc(p.name)}" aria-label="名字" style="flex:1"><button data-act="pes" data-i="${p.id}">儲存</button><button class="x" data-act="pec" style="border:1.5px solid var(--ln)">取消</button></div>`:`<div class="it"><span>${esc(p.name)}</span><span class="mut sm" style="flex:0 0 auto">分攤比重</span><input class="wi" data-i="${p.id}" type="number" inputmode="decimal" step="any" min="0" value="${wt(p)}" aria-label="${esc(p.name)}分攤比重" style="flex:0 0 64px;width:64px;padding:4px 8px"><button class="x" data-act="pe" data-i="${p.id}" aria-label="修改名字">✎</button><button class="x" data-act="dp" data-i="${p.id}" aria-label="移除">✕</button></div>`).join('')}</div>${addRow('pn','輸入名字','ap')}<p class="mut sm" style="margin:8px 0 0">分攤比重用在「比例分攤」，例如大人 1、小孩 0.5，預設是 1。移除某人會一併刪除他付款的費用和他自己加的私人裝備。</p>`:`<div class="mut sm" style="margin-top:4px">${P.map(p=>esc(p.name)+(wt(p)!==1?'×'+wt(p):'')).join('、')}</div>`)+'</section>';
+  (open?`<div style="margin:8px 0 4px">${P.map(p=>editPpl===p.id?`<div class="it"><input id="pe_n" value="${esc(p.name)}" aria-label="名字" style="flex:1"><button data-act="pes" data-i="${p.id}">儲存</button><button class="x" data-act="pec" style="border:1.5px solid var(--ln)">取消</button></div>`:`<div class="it" style="flex-wrap:wrap"><span>${esc(p.name)}</span><span class="mut sm" style="flex:0 0 auto">分攤比重</span><input class="wi" data-i="${p.id}" type="number" inputmode="decimal" step="any" min="0" value="${wt(p)}" aria-label="${esc(p.name)}分攤比重" style="flex:0 0 64px;width:64px;padding:4px 8px"><button class="x" data-act="pe" data-i="${p.id}" aria-label="修改名字">✎</button><button class="x" data-act="dp" data-i="${p.id}" aria-label="移除">✕</button>${p.by?`<div style="flex:0 0 100%;margin-top:-4px">${byTag(p,'✎ ')}</div>`:''}</div>`).join('')}</div>${addRow('pn','輸入名字','ap')}<p class="mut sm" style="margin:8px 0 0">分攤比重用在「比例分攤」，例如大人 1、小孩 0.5，預設是 1。移除某人會一併刪除他付款的費用和他自己加的私人裝備。</p>`:`<div class="mut sm" style="margin-top:4px">${P.map(p=>esc(p.name)+(wt(p)!==1?'×'+wt(p):'')).join('、')}</div>`)+'</section>';
 }
 function buildText(){
   const nr=id=>id==='vendor'?'廠商':((D.people.find(p=>p.id===id)||{}).name||'?');
@@ -587,13 +596,18 @@ function renderGate(){
     return taken?`<button class="pc" disabled style="display:block;width:100%;margin:6px 0;opacity:.45;padding:10px">${esc(p.name)}（已有手機綁定）</button>`:`<button class="pc" data-act="bd" data-i="${p.id}" style="display:block;width:100%;margin:6px 0;padding:10px;font-size:15px">${esc(p.name)}${DEVT==='pc'&&phoneTaken.has(p.id)?'<span class="mut sm">　已綁手機</span>':''}</button>`}).join('')+`<button class="x" data-act="bs" style="width:100%;margin-top:8px">先不選，只看看</button></div>`;
   g.hidden=false;
 }
+const whoName=id=>id?((D.people.find(p=>p.id===id)||{}).name||'（已移除的人）'):'未綁定者';
+function logRows(){
+  const L=D.log.slice().sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,40);
+  return L.length?L.map(l=>`<div class="mut sm" style="padding:2px 0">${esc(whoName(l.by))} ${esc(l.act)}了「${esc(l.name||'（無名稱）')}」<span style="opacity:.8">（${esc(l.lab||'')}）</span> · ${fmtAt(l.at)}</div>`).join(''):'<div class="mut sm">目前沒有紀錄</div>';
+}
 function admV(){
   if(!admOpen)return '';
   const P=byT(D.people),ad=(M.admins||[]).filter(id=>D.people.some(p=>p.id===id)),isAdm=ad.includes(me),noAdm=!ad.length;
   const close='<button class="x" data-act="ax" style="border:1.5px solid var(--ln);margin-top:8px">關閉</button>';
   if(!noAdm&&!isAdm)return `<section class="card" style="margin:12px 0 0"><h3>🔒 管理者設定</h3><div class="mut sm">只有管理者可以使用這個區塊。</div>${close}</section>`;
   if(noAdm&&!me)return `<section class="card" style="margin:12px 0 0"><h3>🔒 管理者設定</h3><div class="mut sm">目前還沒有管理者。請先綁定自己的身分，才能設定管理者。</div>${close}</section>`;
-  return `<section class="card" style="margin:12px 0 0;border-color:var(--pu)"><h3>🔒 管理者設定</h3><div class="mut sm">${noAdm?'目前還沒有管理者，請先選出管理者（可多位）。':'管理者可以查看綁定狀態，並協助解綁。'}</div><div class="mut sm" style="margin-top:8px">管理者</div><div class="chips" style="margin:4px 0">${P.map(p=>`<button class="pc ${ad.includes(p.id)?'on':''}" data-act="ad" data-i="${p.id}">${esc(p.name)}</button>`).join('')}</div><div class="mut sm" style="margin-top:8px">綁定狀態（📱手機只能綁一支，💻電腦不限）</div>${P.map(p=>{const ph=BD.filter(b=>b.person===p.id&&b.type==='phone'),pc=BD.filter(b=>b.person===p.id&&b.type==='pc');return `<div class="it" style="flex-wrap:wrap"><span>${esc(p.name)}${ad.includes(p.id)?' 🔑':''}</span><span class="mut sm" style="flex:0 0 auto">📱${ph.length?'已綁':'未綁'}　💻${pc.length} 台</span>${ph.length?`<button class="x" data-act="ub" data-i="${p.id}" data-t="phone" style="border:1.5px solid var(--ln)">解綁手機</button>`:''}${pc.length?`<button class="x" data-act="ub" data-i="${p.id}" data-t="pc" style="border:1.5px solid var(--ln)">解綁電腦</button>`:''}</div>`}).join('')}${close}</section>`;
+  return `<section class="card" style="margin:12px 0 0;border-color:var(--pu)"><h3>🔒 管理者設定</h3><div class="mut sm">${noAdm?'目前還沒有管理者，請先選出管理者（可多位）。':'管理者可以查看綁定狀態，並協助解綁。'}</div><div class="mut sm" style="margin-top:8px">管理者</div><div class="chips" style="margin:4px 0">${P.map(p=>`<button class="pc ${ad.includes(p.id)?'on':''}" data-act="ad" data-i="${p.id}">${esc(p.name)}</button>`).join('')}</div><div class="mut sm" style="margin-top:8px">綁定狀態（📱手機只能綁一支，💻電腦不限）</div>${P.map(p=>{const ph=BD.filter(b=>b.person===p.id&&b.type==='phone'),pc=BD.filter(b=>b.person===p.id&&b.type==='pc');return `<div class="it" style="flex-wrap:wrap"><span>${esc(p.name)}${ad.includes(p.id)?' 🔑':''}</span><span class="mut sm" style="flex:0 0 auto">📱${ph.length?'已綁':'未綁'}　💻${pc.length} 台</span>${ph.length?`<button class="x" data-act="ub" data-i="${p.id}" data-t="phone" style="border:1.5px solid var(--ln)">解綁手機</button>`:''}${pc.length?`<button class="x" data-act="ub" data-i="${p.id}" data-t="pc" style="border:1.5px solid var(--ln)">解綁電腦</button>`:''}</div>`}).join('')}<div class="mut sm" style="margin-top:12px">刪除與解綁紀錄（最近 40 筆）</div>${logRows()}${close}</section>`;
 }
 function updExs(){
   const ea=$('#ea');if(!ea)return;
@@ -623,6 +637,7 @@ function render(){
   $('#xp').innerHTML=xpV();
   $('#adm').innerHTML=admV();
   $('#whoami').innerHTML=me?'👤 '+esc((D.people.find(p=>p.id===me)||{}).name||'')+' · '+(DEVT==='phone'?'手機':'電腦'):(!enforced()&&bindReady&&D.people.length?'<button class="ghost" data-act="gk" style="padding:3px 10px;font-size:12px">綁定我的身分</button>':'');
+  {const mb=D.people.find(p=>p.id===M.by);$('#mby').textContent=mb?'旅程設定最後修改：'+mb.name+' · '+fmtAt(M.at):''}
   $('#rob').innerHTML=ro?'<section class="card" style="margin:12px 0 0;border-color:var(--ac2);display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span>👀 目前是「只看看」模式，無法編輯。</span><button data-act="gk">前往綁定</button></section>':'';
   renderGate();
   const T=[['trip','行程'],['gear','裝備'],['food','美食'],['exp','記帳'],['memo','備忘']];
@@ -690,7 +705,8 @@ document.addEventListener('click',e=>{
     const p=D.people.find(x=>x.id===d.i),list=BD.filter(b=>b.person===d.i&&b.type===d.t);
     if(!list.length)return;
     if(!confirm('確定要解除「'+((p||{}).name||'這位')+'」的'+(d.t==='phone'?'手機':'電腦（共 '+list.length+' 台）')+'綁定嗎？對方下次進來需要重新選擇身分。'))return;
-    list.forEach(b=>del('bindings',b.doc));
+    list.forEach(b=>del('bindings',b.doc,true));
+    logAct('解綁','綁定',((p||{}).name||'')+'（'+(d.t==='phone'?'手機':'電腦 '+list.length+' 台')+'）');
   }
   else if(a==='po'){pplOpen=!pplOpen;render()}
   else if(a==='gop'){gearOpen=gearOpen===d.i?'':d.i;render()}
@@ -750,9 +766,9 @@ document.addEventListener('click',e=>{
   else if(a==='dp'){
     const pn0=(D.people.find(p=>p.id===d.i)||{}).name||'這位參加者';
     if(!confirm('確定移除「'+pn0+'」？他付款的費用和他自己加的私人裝備會一併刪除。'))return;
-    del('people',d.i);BD.filter(b=>b.person===d.i).forEach(b=>del('bindings',b.doc));
-    D.pitem.forEach(x=>{if(x.who===d.i)del('pitem',x.id)});
-    D.exp.forEach(x=>{if(x.payer===d.i)del('exp',x.id);else if(x.who.includes(d.i))upd('exp',x.id,{who:x.who.filter(i=>i!==d.i)})});
+    del('people',d.i);BD.filter(b=>b.person===d.i).forEach(b=>del('bindings',b.doc,true));
+    D.pitem.forEach(x=>{if(x.who===d.i)del('pitem',x.id,true)});
+    D.exp.forEach(x=>{if(x.payer===d.i)del('exp',x.id,true);else if(x.who.includes(d.i))upd('exp',x.id,{who:x.who.filter(i=>i!==d.i)})});
   }
   else if(a==='ae'){
     const title=v('et'),mode=($('#sp')||{dataset:{}}).dataset.m||'eq';
@@ -770,7 +786,7 @@ document.addEventListener('click',e=>{
 
 const hdr=()=>{[['nm','name'],['st','start'],['en','end'],['cu','cur']].forEach(([i,k])=>{const el=$('#'+i);if(el&&document.activeElement!==el)el.value=M[k]||''});
   const h=$('#hd');h.style.backgroundImage=M.cover?`linear-gradient(rgba(8,22,28,.5),rgba(8,22,28,.8)),url(${M.cover})`:'';h.classList.toggle('cv',!!M.cover);$('#cx').hidden=!M.cover;$('#cw').hidden=!M.cover};
-const saveMeta=p=>{if(ro){roBlock();hdr();return}Object.assign(M,p);hdr();render();wr(db.collection('trips').doc(code).set(p,{merge:true}))};
+const saveMeta=p=>{if(ro){roBlock();hdr();return}const q={...p,...meta()};Object.assign(M,q);hdr();render();wr(db.collection('trips').doc(code).set(q,{merge:true}))};
 document.addEventListener('pointerdown',e=>{
   const h=e.target.closest('.hd');if(!h||!db||ro)return;
   e.preventDefault();
@@ -822,7 +838,7 @@ function start(){
   const tm=setTimeout(()=>$('#sync').textContent='連線較慢，請檢查網路…',10000);
   const ok=()=>{clearTimeout(tm);$('#sync').textContent='已同步'};
   const er=()=>{clearTimeout(tm);$('#sync').textContent='讀取失敗，請檢查 Firebase 設定與規則'};
-  db.collection('trips').doc(code).onSnapshot({includeMetadataChanges:true},s=>{if(s.metadata.fromCache)$('#sync').textContent='⚠️ 只讀到本機暫存，尚未連上雲端';else if(!/儲存|⚠️ 超過/.test($('#sync').textContent))ok();if(s.exists)Object.assign(M,s.data());hdr();rerender()},er);
+  db.collection('trips').doc(code).onSnapshot({includeMetadataChanges:true},s=>{if(s.metadata.fromCache)$('#sync').textContent='⚠️ 只讀到本機暫存，尚未連上雲端';else if(!/儲存|⚠️ 超過/.test($('#sync').textContent))ok();if(s.exists)Object.assign(M,s.data());if(M.cur==='NT$')M.cur='NTD';hdr();rerender()},er);
   Object.keys(D).forEach(n=>C(n).onSnapshot(q=>{if(n==='bindings')bindReady=true;D[n]=q.docs.map(d=>({...d.data(),id:d.id}));rerender()},er));
   hdr();render();
 }
