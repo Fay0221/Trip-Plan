@@ -155,7 +155,7 @@ button,input,select,textarea{touch-action:manipulation}
 /* ===== 在這裡貼上你的 Firebase 設定 ===== */
 const CFG={apiKey:"AIzaSyDyUk-VMrg0YbBEgc_cueQSku8R1vZ5o_c",authDomain:"trip-plan-9cbe5.firebaseapp.com",projectId:"trip-plan-9cbe5",storageBucket:"trip-plan-9cbe5.firebasestorage.app",messagingSenderId:"42515293827",appId:"1:42515293827:web:a7f6fafa908f7c13081db6"};
 /* ======================================= */
-const VERSION='v1.46 · 2026-11-20';
+const VERSION='v1.47 · 2026-11-20';
 
 const $=s=>document.querySelector(s);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -372,7 +372,7 @@ function expV(){
   const ds=dayList(),tot=D.exp.reduce((s,x)=>s+Math.round(x.amt*100),0);
   const P=byT(D.people),E=editExp?D.exp.find(x=>x.id===editExp):null,dw=p=>E&&E.w&&E.w[p.id]!=null?E.w[p.id]:(p.w!=null?p.w:1);
   const form=`<section class="card"><h3>${E?'編輯費用':'新增一筆費用'}</h3><div class="f"><input id="et" value="${E?esc(E.title):''}" placeholder="費用名稱，例如：晚餐" aria-label="費用名稱">
-  <div class="g2"><input id="ea" type="number" inputmode="decimal" min="0" step="any" value="${E?E.amt:''}" placeholder="金額" aria-label="金額"><select id="ed" aria-label="日期"><option value="">日期不指定</option>${ds.map((k,i)=>`<option value="${k}" ${E&&E.date===k?'selected':''}>${dl(k,i)}</option>`).join('')}</select></div>
+  <div class="g2"><input id="ea" data-auto="${E?0:1}" type="number" inputmode="decimal" min="0" step="any" value="${E?E.amt:''}" placeholder="金額" aria-label="金額"><select id="ed" aria-label="日期"><option value="">日期不指定</option>${ds.map((k,i)=>`<option value="${k}" ${E&&E.date===k?'selected':''}>${dl(k,i)}</option>`).join('')}</select></div>
   <label class="mut">誰先付的<select id="ep">${P.map(p=>`<option value="${p.id}" ${E&&E.payer===p.id?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label>
 <div class="mut">分攤方式</div><div class="chips" style="margin:0">${[['eq','平均分攤'],['ratio','比例分攤'],['exact','指定分攤']].map(([m,l])=>`<button class="pc ${m===splitMode?'on':''}" data-act="sm" data-m="${m}">${l}</button>`).join('')}</div>
   <div id="sp" data-m="${splitMode}" data-r="0">
@@ -506,15 +506,19 @@ function readDay(){
 function collectDraft(){if(dayDraft&&$('#dn'))Object.assign(dayDraft,readDay())}
 const inExact=()=>{const sp=$('#sp');return !!sp&&sp.dataset.m==='exact'};
 function redistExact(){
-  const total=Math.round((parseFloat($('#ea').value)||0)*100);
+  const ea=$('#ea');
+  const manual=ea.value!==''&&ea.dataset.auto==='0';
   let locked=0;const free=[];
   D.people.forEach(p=>{
     const cb=$('#xc_'+p.id),inp=$('#re_'+p.id);if(!cb||!inp)return;
     if(!cb.checked){inp.value='';inp.dataset.lock='0';return}
     if(inp.dataset.lock==='1')locked+=Math.round((parseFloat(inp.value)||0)*100);else free.push(inp);
   });
+  let total;
+  if(manual)total=Math.round((parseFloat(ea.value)||0)*100);
+  else{total=locked;ea.value=locked>0?String(locked/100):'';ea.dataset.auto='1'}
   const rem=total-locked;
-  if(free.length){const c=rem>0?splitC(rem,free.map(()=>1)):free.map(()=>0);free.forEach((inp,i)=>{inp.value=total>0?String(c[i]/100):''})}
+  if(free.length){const c=rem>0?splitC(rem,free.map(()=>1)):free.map(()=>0);free.forEach((inp,i)=>{inp.value=(manual&&total>0)?String(c[i]/100):''})}
   updExs();
 }
 function initExact(){
@@ -533,7 +537,7 @@ function updExs(){
 }
 document.addEventListener('input',e=>{
   const t=e.target;
-  if(t.id==='ea'&&inExact())redistExact();
+  if(t.id==='ea'){t.dataset.auto=t.value===''?'1':'0';if(inExact())redistExact()}
   if(t.classList.contains('rei')){t.dataset.lock=t.value===''?'0':'1';if(t.value!==''){const cb=$('#xc_'+t.id.slice(3));if(cb)cb.checked=true}redistExact()}
   if(t.classList.contains('xc')){const r=$('#re_'+t.dataset.p);if(r)r.dataset.lock='0';redistExact()}
   if(t.classList.contains('rw2')){const c=document.querySelector('.sw[data-k="'+t.dataset.k+'"][data-p="'+t.dataset.p+'"] .wv b');if(c)c.textContent=t.value||'0'}
@@ -685,7 +689,7 @@ $('#cw').onclick=()=>{if(M.cover)openLb(M.cover)};
 $('#lb').onclick=()=>{$('#lb').hidden=true};
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#lb').hidden=true});
 $('#cv').onclick=()=>$('#cf').click();
-$('#cx').onclick=()=>saveMeta({cover:''});
+$('#cx').onclick=()=>{if(confirm('確定要移除封面圖片嗎？'))saveMeta({cover:''})};
 $('#cf').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const w=Math.min(900,im.width),h=Math.round(im.height*w/im.width),c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);saveMeta({cover:c.toDataURL('image/jpeg',.75)})};im.src=r.result};r.readAsDataURL(f);e.target.value=''};
 $('#nm').onchange=e=>saveMeta({name:e.target.value});
 $('#cu').onchange=e=>saveMeta({cur:e.target.value});
