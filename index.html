@@ -103,7 +103,7 @@ button,input,select,textarea{touch-action:manipulation}
 .vsec{border-left:3px solid var(--ac);background:color-mix(in srgb,var(--ac) 9%,var(--sf));border-radius:6px;padding:4px 10px 6px;margin:6px 0}
 .vsec.stay{border-left-color:var(--pu);background:color-mix(in srgb,var(--pu) 10%,var(--sf))}
 .vt{font-size:12px;font-weight:700;color:var(--ac);margin-bottom:2px}.vsec.stay .vt{color:var(--pu)}
-.exg{display:none}.mny[data-s=exact] .exg{display:block}.mny[data-s=exact] .chs,.mny[data-s=exact] .amtbox{display:none}
+.exg{display:none}.mny[data-s=exact] .exg{display:block}.mny[data-s=exact] .chs{display:none}
 #sp .ex2l,#sp .rbtn,#sp .rl,#sp .wv{display:none}
 #sp[data-m=exact] .chs{display:none}
 #sp[data-m=exact] .ex2l{display:block}
@@ -155,7 +155,7 @@ button,input,select,textarea{touch-action:manipulation}
 /* ===== 在這裡貼上你的 Firebase 設定 ===== */
 const CFG={apiKey:"AIzaSyDyUk-VMrg0YbBEgc_cueQSku8R1vZ5o_c",authDomain:"trip-plan-9cbe5.firebaseapp.com",projectId:"trip-plan-9cbe5",storageBucket:"trip-plan-9cbe5.firebasestorage.app",messagingSenderId:"42515293827",appId:"1:42515293827:web:a7f6fafa908f7c13081db6"};
 /* ======================================= */
-const VERSION='v1.47 · 2026-11-20';
+const VERSION='v1.48 · 2026-11-20';
 
 const $=s=>document.querySelector(s);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -240,7 +240,7 @@ const roomsOf=(nd,k)=>nd[k+'_rooms']&&nd[k+'_rooms'].length?nd[k+'_rooms']:[k];
 const rlk=mk=>/_r\d+$/.test(mk)?mk:mk+'_room';
 function clearRoom(o,mk){['_amt','_pay','_split'].forEach(sf=>{o[mk+sf]=''});o[mk+'_who']=[];o[mk+'_w']=null;o[mk+'_ex']=null;o[rlk(mk)]=''}
 const moneyPanel=(k,nd)=>{const who=Array.isArray(nd[k+'_who'])?nd[k+'_who']:[],P=byT(D.people),wm=nd[k+'_w']||{},wv=p=>wm[p.id]!=null?wm[p.id]:(p.w!=null?p.w:1);
-  return `<div class="mny" data-s="${splitOf(nd,k)}" data-r="0"><div class="add" style="margin:4px 0;flex-wrap:wrap"><input class="dayf amtbox" id="amt_${k}" type="number" inputmode="decimal" min="0" step="any" value="${esc(nd[k+'_amt']||'')}" placeholder="金額" aria-label="金額" style="flex:0 0 90px"><select class="dayf" id="pay_${k}" aria-label="誰先付" style="flex:1 1 100px"><option value="">誰先付？</option>${P.map(p=>`<option value="${p.id}" ${nd[k+'_pay']===p.id?'selected':''}>${esc(p.name)} 先付</option>`).join('')}</select><select class="dayf" id="split_${k}" aria-label="分攤方式" style="flex:0 0 auto;width:auto"><option value="ratio" ${splitOf(nd,k)==='ratio'?'selected':''}>依比例</option><option value="eq" ${splitOf(nd,k)==='eq'?'selected':''}>平均</option><option value="exact" ${splitOf(nd,k)==='exact'?'selected':''}>指定金額</option></select></div><div class="mt chips chs" style="margin:0"><button class="pc" data-act="sa" data-k="${k}">全員分攤</button>${P.map(p=>`<button class="pc sw ${who.includes(p.id)?'on':''}" data-act="sw" data-k="${k}" data-p="${p.id}">${esc(p.name)}<span class="wv">×<b>${wv(p)}</b></span></button>`).join('')}</div><button class="x rbtn" data-act="mr" style="padding:0;font-size:13px;color:var(--ac)">✎ 調整比例</button><div class="rl2">${P.map(p=>`<div class="spr"><label>${esc(p.name)}</label><input class="dayf rw2" id="rw_${k}_${p.id}" data-k="${k}" data-p="${p.id}" type="number" inputmode="decimal" step="any" min="0" value="${wv(p)}" aria-label="${esc(p.name)}比例"></div>`).join('')}<div class="mut sm">預設是參加人員的分攤比重，這裡只改這一筆</div></div><div class="exg">${P.map(p=>{const xv=nd[k+'_ex']&&nd[k+'_ex'][p.id]>0?nd[k+'_ex'][p.id]:'';return `<div class="spr"><label>${esc(p.name)}</label><input class="dayf" id="xv_${k}_${p.id}" type="number" inputmode="decimal" step="any" min="0" value="${xv}" placeholder="金額" aria-label="${esc(p.name)}金額"></div>`}).join('')}<div class="mut sm">各自點、一起結：填每個人自己的金額，加總就是這筆總額，沒填的人不分攤</div></div><div class="mut sm" style="margin-top:4px">金額、付款人、分攤的人都選好，才會記入「記帳」</div></div>`};
+  return `<div class="mny" data-s="${splitOf(nd,k)}" data-r="0"><div class="add" style="margin:4px 0;flex-wrap:wrap"><input class="dayf amtbox" id="amt_${k}" data-auto="${nd[k+'_amt']&&nd[k+'_tauto']!=='1'?0:1}" type="number" inputmode="decimal" min="0" step="any" value="${esc(nd[k+'_amt']||'')}" placeholder="金額" aria-label="金額" style="flex:0 0 90px"><select class="dayf" id="pay_${k}" aria-label="誰先付" style="flex:1 1 100px"><option value="">誰先付？</option>${P.map(p=>`<option value="${p.id}" ${nd[k+'_pay']===p.id?'selected':''}>${esc(p.name)} 先付</option>`).join('')}</select><select class="dayf" id="split_${k}" aria-label="分攤方式" style="flex:0 0 auto;width:auto"><option value="ratio" ${splitOf(nd,k)==='ratio'?'selected':''}>依比例</option><option value="eq" ${splitOf(nd,k)==='eq'?'selected':''}>平均</option><option value="exact" ${splitOf(nd,k)==='exact'?'selected':''}>指定金額</option></select></div><div class="mt chips chs" style="margin:0"><button class="pc" data-act="sa" data-k="${k}">全員分攤</button>${P.map(p=>`<button class="pc sw ${who.includes(p.id)?'on':''}" data-act="sw" data-k="${k}" data-p="${p.id}">${esc(p.name)}<span class="wv">×<b>${wv(p)}</b></span></button>`).join('')}</div><button class="x rbtn" data-act="mr" style="padding:0;font-size:13px;color:var(--ac)">✎ 調整比例</button><div class="rl2">${P.map(p=>`<div class="spr"><label>${esc(p.name)}</label><input class="dayf rw2" id="rw_${k}_${p.id}" data-k="${k}" data-p="${p.id}" type="number" inputmode="decimal" step="any" min="0" value="${wv(p)}" aria-label="${esc(p.name)}比例"></div>`).join('')}<div class="mut sm">預設是參加人員的分攤比重，這裡只改這一筆</div></div><div class="exg"><div class="mut sm" style="margin:4px 0">各自點、一起結：填上面的總額，勾選要分攤的人會自動平均；改某個人的金額，剩下的會自動重新分配。沒填總額，就依各人金額加總</div>${P.map(p=>{const xv=nd[k+'_ex']&&nd[k+'_ex'][p.id]>0?nd[k+'_ex'][p.id]:'';return `<div class="spr"><label><input type="checkbox" class="xk" id="xk_${k}_${p.id}" data-k="${k}" data-p="${p.id}" ${xv!==''?'checked':''}>${esc(p.name)}</label><input class="dayf xvi" id="xv_${k}_${p.id}" data-k="${k}" data-p="${p.id}" data-lock="${xv!==''?1:0}" type="number" inputmode="decimal" step="any" min="0" value="${xv}" placeholder="金額" aria-label="${esc(p.name)}金額"></div>`}).join('')}<button class="x" data-act="mz" data-k="${k}" style="padding:2px 0;font-size:13px;color:var(--ac)">↻ 全部重新平均</button><div class="mut sm" id="xs_${k}"></div></div><div class="mut sm" style="margin-top:4px">金額、付款人、分攤的人都選好，才會記入「記帳」</div></div>`};
 const mealSum=(k,nd,ml=42)=>{const amt=parseFloat(nd[k+'_amt']);if(!(amt>0))return'';
   const who=(Array.isArray(nd[k+'_who'])?nd[k+'_who']:[]).filter(id=>D.people.some(p=>p.id===id)),pay=nd[k+'_pay'],okp=D.people.some(p=>p.id===pay);
   return `<div class="ingl mut sm" style="margin:0 0 4px ${ml}px">💰 ${money(Math.round(amt*100))}${okp?'　'+nm(pay)+' 先付':''}${who.length?'　'+who.length+' 人分攤':''}${okp&&who.length?'　✓ 已記入記帳':'　⚠ 還缺付款人或分攤人，尚未記入'}</div>`};
@@ -493,9 +493,10 @@ function readDay(){
     const wmap={};D.people.forEach(p=>{const el=$('#rw_'+k+'_'+p.id);if(el){const v=parseFloat(el.value),def=p.w!=null?p.w:1;wmap[p.id]=(v>=0&&v!==def)?v:null}});o[k+'_w']=wmap;
     if(sp==='exact'){
       const ex={},who=[];let sum=0;
-      D.people.forEach(p=>{const v=parseFloat(($('#xv_'+k+'_'+p.id)||{}).value);ex[p.id]=v>0?v:0;if(v>0){who.push(p.id);sum+=v}});
+      D.people.forEach(p=>{const cb=$('#xk_'+k+'_'+p.id),v=parseFloat(($('#xv_'+k+'_'+p.id)||{}).value),on=!!cb&&cb.checked&&v>0;ex[p.id]=on?v:0;if(on){who.push(p.id);sum+=v}});
       sum=Math.round(sum*100)/100;
-      o[k+'_ex']=ex;o[k+'_who']=who;o[k+'_amt']=sum>0?String(sum):'';
+      const ea=$('#amt_'+k),manual=ea.value!==''&&ea.dataset.auto==='0';
+      o[k+'_ex']=ex;o[k+'_who']=who;o[k+'_amt']=manual?ea.value.trim():(sum>0?String(sum):'');o[k+'_tauto']=manual?'':'1';
     }
   };
   ['b','l','s','d','n'].forEach(c=>{o['m_'+c]=$('#m_'+c).value.trim();o['m_'+c+'_url']=normUrl($('#u_'+c).value);o['m_'+c+'_ing']=$('#g_'+c).value.trim();mny('m_'+c)});
@@ -505,12 +506,10 @@ function readDay(){
 }
 function collectDraft(){if(dayDraft&&$('#dn'))Object.assign(dayDraft,readDay())}
 const inExact=()=>{const sp=$('#sp');return !!sp&&sp.dataset.m==='exact'};
-function redistExact(){
-  const ea=$('#ea');
+function redistRows(ea,rows,st){
   const manual=ea.value!==''&&ea.dataset.auto==='0';
   let locked=0;const free=[];
-  D.people.forEach(p=>{
-    const cb=$('#xc_'+p.id),inp=$('#re_'+p.id);if(!cb||!inp)return;
+  rows.forEach(({cb,inp})=>{
     if(!cb.checked){inp.value='';inp.dataset.lock='0';return}
     if(inp.dataset.lock==='1')locked+=Math.round((parseFloat(inp.value)||0)*100);else free.push(inp);
   });
@@ -519,7 +518,31 @@ function redistExact(){
   else{total=locked;ea.value=locked>0?String(locked/100):'';ea.dataset.auto='1'}
   const rem=total-locked;
   if(free.length){const c=rem>0?splitC(rem,free.map(()=>1)):free.map(()=>0);free.forEach((inp,i)=>{inp.value=(manual&&total>0)?String(c[i]/100):''})}
-  updExs();
+  if(st){let sum=0;rows.forEach(({cb,inp})=>{if(cb.checked)sum+=Math.round((parseFloat(inp.value)||0)*100)});const diff=total-sum;st.textContent=`已分配 ${sum/100} ／ 總額 ${total/100}，${diff===0?'✓ 剛好':diff>0?'還差 '+diff/100:'超過 '+(-diff)/100}`}
+}
+function redistExact(){
+  const rows=D.people.map(p=>({cb:$('#xc_'+p.id),inp:$('#re_'+p.id)})).filter(r=>r.cb&&r.inp);
+  redistRows($('#ea'),rows,$('#exs'));updExs();
+}
+function redistMeal(k){
+  const ea=$('#amt_'+k);if(!ea)return;
+  const rows=D.people.map(p=>({cb:$('#xk_'+k+'_'+p.id),inp:$('#xv_'+k+'_'+p.id)})).filter(r=>r.cb&&r.inp);
+  redistRows(ea,rows,$('#xs_'+k));
+}
+function initMealExact(k){
+  if(!document.querySelector('.xvi[data-k="'+k+'"][data-lock="1"]'))D.people.forEach(p=>{const chip=document.querySelector('.sw[data-k="'+k+'"][data-p="'+p.id+'"]'),cb=$('#xk_'+k+'_'+p.id);if(chip&&cb)cb.checked=chip.classList.contains('on')});
+  redistMeal(k);
+}
+function badExact(o){
+  const keys=['b','l','s','d','n'].map(c=>['m_'+c,MEAL[c]]);
+  staysOf(o).forEach(sk=>roomsOf(o,sk).forEach(mk=>keys.push([mk,'住宿'+(o[sk]?'（'+o[sk]+'）':'')])));
+  for(const [k,lab] of keys){
+    if(o[k+'_split']!=='exact')continue;
+    const amt=parseFloat(o[k+'_amt'])||0,ex=o[k+'_ex']||{};let sum=0;
+    (Array.isArray(o[k+'_who'])?o[k+'_who']:[]).forEach(id=>{sum+=parseFloat(ex[id])||0});
+    if(sum>0&&Math.abs(sum-amt)>0.005)return `${lab}的指定金額加總 ${Math.round(sum*100)/100}，不等於總額 ${amt}`;
+  }
+  return '';
 }
 function initExact(){
   if(!document.querySelector('.rei[data-lock="1"]'))D.people.forEach(p=>{const chip=document.querySelector('.xw[data-p="'+p.id+'"]'),cb=$('#xc_'+p.id);if(chip&&cb)cb.checked=chip.classList.contains('on')});
@@ -538,6 +561,9 @@ function updExs(){
 document.addEventListener('input',e=>{
   const t=e.target;
   if(t.id==='ea'){t.dataset.auto=t.value===''?'1':'0';if(inExact())redistExact()}
+  if(t.classList.contains('amtbox')){t.dataset.auto=t.value===''?'1':'0';const mn=t.closest('.mny');if(mn&&mn.dataset.s==='exact')redistMeal(t.id.slice(4))}
+  if(t.classList.contains('xvi')){t.dataset.lock=t.value===''?'0':'1';if(t.value!==''){const cb=$('#xk_'+t.dataset.k+'_'+t.dataset.p);if(cb)cb.checked=true}redistMeal(t.dataset.k)}
+  if(t.classList.contains('xk')){const r=$('#xv_'+t.dataset.k+'_'+t.dataset.p);if(r)r.dataset.lock='0';redistMeal(t.dataset.k)}
   if(t.classList.contains('rei')){t.dataset.lock=t.value===''?'0':'1';if(t.value!==''){const cb=$('#xc_'+t.id.slice(3));if(cb)cb.checked=true}redistExact()}
   if(t.classList.contains('xc')){const r=$('#re_'+t.dataset.p);if(r)r.dataset.lock='0';redistExact()}
   if(t.classList.contains('rw2')){const c=document.querySelector('.sw[data-k="'+t.dataset.k+'"][data-p="'+t.dataset.p+'"] .wv b');if(c)c.textContent=t.value||'0'}
@@ -576,7 +602,7 @@ document.addEventListener('click',e=>{
   else if(a==='sd'){selDay=d.d;dayEdit=false;dayDraft=null;render()}
   else if(a==='de'){
     if(!dayEdit){dayDraft=JSON.parse(JSON.stringify(D.notes.find(n=>n.id===selDay)||{}));dayEdit=true;render()}
-    else{collectDraft();const patch={...dayDraft};delete patch.id;dayEdit=false;dayDraft=null;if(db)saveNote(patch);render()}
+    else{collectDraft();const bad=badExact(dayDraft);if(bad){toast('⚠️ '+bad,null);return}const patch={...dayDraft};delete patch.id;dayEdit=false;dayDraft=null;if(db)saveNote(patch);render()}
   }
   else if(a==='dx'){dayEdit=false;dayDraft=null;render()}
   else if(a==='qe'){qtyEdit=d.n+':'+d.i;render();const q=$('#qe');if(q){q.focus();q.select()}}
@@ -602,6 +628,7 @@ document.addEventListener('click',e=>{
   else if(a==='es'){expTab=d.k;render()}
   else if(a==='ee'){expTab='add';editExp=d.i;splitMode=(D.exp.find(x=>x.id===d.i)||{}).mode||'eq';render();const f=$('#et');if(f)f.scrollIntoView({block:'center'})}
   else if(a==='ec'){expTab='list';editExp='';splitMode='eq';render()}
+  else if(a==='mz'){document.querySelectorAll('.xvi[data-k="'+d.k+'"]').forEach(i=>{i.dataset.lock='0'});redistMeal(d.k)}
   else if(a==='xz'){document.querySelectorAll('.rei').forEach(i=>{i.dataset.lock='0'});redistExact()}
   else if(a==='xw'){b.classList.toggle('on')}
   else if(a==='xa'){document.querySelectorAll('.xw').forEach(x=>x.classList.add('on'))}
@@ -679,7 +706,7 @@ document.addEventListener('pointerdown',e=>{
 });
 document.addEventListener('mousedown',e=>{if(e.target.closest('.mt'))e.preventDefault()});
 document.addEventListener('change',e=>{
-  if(e.target.id&&e.target.id.indexOf('split_')===0){const m=e.target.closest('.mny');if(m)m.dataset.s=e.target.value}
+  if(e.target.id&&e.target.id.indexOf('split_')===0){const m=e.target.closest('.mny');if(m)m.dataset.s=e.target.value;if(e.target.value==='exact')initMealExact(e.target.id.slice(6))}
   if(e.target.classList.contains('wi')&&db){const w1=parseFloat(e.target.value);if(w1>=0)upd('people',e.target.dataset.i,{w:w1})}
   if(e.target.id==='c_buy')buyCat=e.target.value;
   if(e.target.classList.contains('px')&&db)saveMeta({proxy:{...(M.proxy||{}),[e.target.dataset.i]:e.target.value}});
