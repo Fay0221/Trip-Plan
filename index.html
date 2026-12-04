@@ -163,7 +163,7 @@ button,input,select,textarea{touch-action:manipulation}
 /* ===== 在這裡貼上你的 Firebase 設定 ===== */
 const CFG={apiKey:"AIzaSyDyUk-VMrg0YbBEgc_cueQSku8R1vZ5o_c",authDomain:"trip-plan-9cbe5.firebaseapp.com",projectId:"trip-plan-9cbe5",storageBucket:"trip-plan-9cbe5.firebasestorage.app",messagingSenderId:"42515293827",appId:"1:42515293827:web:a7f6fafa908f7c13081db6"};
 /* ======================================= */
-const VERSION='v1.52 · 2026-11-20';
+const VERSION='v1.53 · 2026-11-20';
 
 const $=s=>document.querySelector(s);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -178,7 +178,7 @@ const uid=()=>Math.random().toString(36).slice(2,9);
 const W='日一二三四五六';
 const pd=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
 const fk=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-let memoFilter='all',memoVis=[],ro=false,gateForce=false,BD=[],DEVT='pc',DEV='',bindReady=false,gateSkip=false,admOpen=false,verTaps=0,verT=0,memoImg='',memoDraft='',editPpl='',dayDraft=null,expOpen='',ingOpen={},dayEdit=false,qtyEdit='',xpOpen=false,undo=null,undoT=0,expTab='add',splitMode='eq',pplOpen=false,gearOpen='',wishSel=[],editWish='',wishOpen='',editItem='',ownOpen='',editExp='',gearTab='shared',me='',dragging=false,code='',db=null,tab='trip',pend=false,selDay='',foodTab='eat';
+let editMemo='',memoEdit={text:'',img:'',vis:[]},memoFilter='all',memoVis=[],ro=false,gateForce=false,BD=[],DEVT='pc',DEV='',bindReady=false,gateSkip=false,admOpen=false,verTaps=0,verT=0,memoImg='',memoDraft='',editPpl='',dayDraft=null,expOpen='',ingOpen={},dayEdit=false,qtyEdit='',xpOpen=false,undo=null,undoT=0,expTab='add',splitMode='eq',pplOpen=false,gearOpen='',wishSel=[],editWish='',wishOpen='',editItem='',ownOpen='',editExp='',gearTab='shared',me='',dragging=false,code='',db=null,tab='trip',pend=false,selDay='',foodTab='eat';
 let M={name:'我們的旅程',start:'',end:'',cur:'NTD'};
 const D={log:[],bindings:[],settled:[],pitem:[],notes:[],items:[],gear:[],food:[],exp:[],memo:[],people:[]};
 try{code=decodeURIComponent(location.hash.slice(1))||localStorage.getItem('tripcode')||''}catch(e){}
@@ -429,13 +429,18 @@ function expV(){
   return tabs+(expTab==='add'?form:expTab==='list'?list:(st||'<div class="card empty">記下費用後，這裡會算出誰要付給誰。</div>'));
 }
 const memoVisible=x=>{const v=Array.isArray(x.vis)?x.vis:[];return !v.length||!!(me&&(x.by===me||v.includes(me)))};
+const canEditMemo=x=>!x.by||x.by===me;
 function memoV(){
   let list=byT(D.memo).reverse().filter(memoVisible);
-  if(memoFilter==='pub')list=list.filter(x=>!(x.vis&&x.vis.length));else if(memoFilter==='pri')list=list.filter(x=>x.vis&&x.vis.length);
+  if(memoFilter==='pub')list=list.filter(x=>!(x.vis&&x.vis.length));
+  else if(memoFilter==='pri')list=list.filter(x=>x.vis&&x.vis.length&&me&&x.vis.includes(me));
+  else if(memoFilter==='mine')list=list.filter(x=>me&&x.by===me);
   const lockTag=x=>{if(!(x.vis&&x.vis.length))return '';const n=x.vis.filter(id=>D.people.some(p=>p.id===id)).map(id=>nm(id)).join('、');return `<div><span class="mut sm">🔒 僅限：${n||'（名單已移除）'}</span></div>`};
-  const rows=list.length?list.map(x=>`<div class="it" style="align-items:flex-start"><div style="flex:1;min-width:0">${x.text?`<span style="display:block">${esc(x.text)}</span>`:''}${x.img?`<img class="mimg" src="${x.img}" data-act="mi" data-i="${x.id}" alt="備忘圖片">`:''}${lockTag(x)}<div>${byTag(x,'新增：')}</div></div><button class="x" data-act="dl" data-n="memo" data-i="${x.id}" aria-label="刪除">✕</button></div>`).join(''):`<div class="mut">${D.memo.length?'沒有符合的備忘':'訂房代號、集合地點、注意事項、截圖都可以記在這裡'}</div>`;
-  const visUi=me?`<div class="mut sm">誰可以看（不選＝全體都看得到，你自己永遠看得到）</div><div class="chips" style="margin:0">${byT(D.people).map(p=>`<button class="pc mv ${memoVis.includes(p.id)?'on':''}" data-act="mvt" data-p="${p.id}">${esc(p.name)}</button>`).join('')}</div>`:'<div class="mut sm">綁定身分後，才能指定備註只給特定的人看。</div>';
-  return `<section class="card"><h3 style="display:flex;justify-content:space-between;align-items:center;gap:8px">備忘錄<select class="memo-f mf" aria-label="篩選備忘">${[['all','全部'],['pub','全體'],['pri','個人']].map(([v,l])=>`<option value="${v}" ${memoFilter===v?'selected':''}>${l}</option>`).join('')}</select></h3>`+rows+
+  const chipsFor=(sel,act,cls)=>`<div class="chips" style="margin:0">${byT(D.people).map(p=>`<button class="pc ${cls} ${sel.includes(p.id)?'on':''}" data-act="${act}" data-p="${p.id}">${esc(p.name)}</button>`).join('')}</div>`;
+  const editForm=x=>`<div class="it" style="flex-direction:column;align-items:stretch;gap:6px"><textarea id="me_t" rows="3" aria-label="備忘內容">${esc(memoEdit.text)}</textarea>${memoEdit.img?`<div style="position:relative;display:inline-block;max-width:100%"><img class="mimg" src="${memoEdit.img}" alt="圖片" style="max-height:140px;cursor:default"><button class="x" data-act="mEx" style="position:absolute;top:10px;right:6px;background:rgba(0,0,0,.6);color:#fff;border-radius:99px" aria-label="移除圖片">✕</button></div>`:''}<div class="mut sm">誰可以看（不選＝全體都看得到，你自己永遠看得到）</div>${chipsFor(memoEdit.vis,'mEv','mve')}<div class="add" style="margin:0"><button class="x" data-act="mEp" style="border:1.5px solid var(--ln)">📷 ${memoEdit.img?'換圖片':'加圖片'}</button><button data-act="mEs" data-i="${x.id}">儲存</button><button class="x" data-act="mEc" style="border:1.5px solid var(--ln)">取消</button></div></div>`;
+  const rows=list.length?list.map(x=>editMemo===x.id?editForm(x):`<div class="it" style="align-items:flex-start"><div style="flex:1;min-width:0">${x.text?`<span style="display:block">${esc(x.text)}</span>`:''}${x.img?`<img class="mimg" src="${x.img}" data-act="mi" data-i="${x.id}" alt="備忘圖片">`:''}${lockTag(x)}<div>${byTag(x,x.ed?'修改：':'新增：')}</div></div>${canEditMemo(x)?`<button class="x" data-act="mE" data-i="${x.id}" aria-label="編輯">✎</button><button class="x" data-act="dl" data-n="memo" data-i="${x.id}" aria-label="刪除">✕</button>`:''}</div>`).join(''):`<div class="mut">${D.memo.length?'沒有符合的備忘':'訂房代號、集合地點、注意事項、截圖都可以記在這裡'}</div>`;
+  const visUi=me?`<div class="mut sm">誰可以看（不選＝全體都看得到，你自己永遠看得到）</div>${chipsFor(memoVis,'mvt','mv')}`:'<div class="mut sm">綁定身分後，才能指定備註只給特定的人看。</div>';
+  return `<section class="card"><h3 style="display:flex;justify-content:space-between;align-items:center;gap:8px">備忘錄<select class="memo-f mf" aria-label="篩選備忘">${[['all','全部'],['pub','全體'],['pri','個人'],['mine','我新增的']].map(([v,l])=>`<option value="${v}" ${memoFilter===v?'selected':''}>${l}</option>`).join('')}</select></h3>`+rows+
   `<div class="f" style="margin-top:10px"><textarea id="mt" rows="3" placeholder="寫點什麼…" aria-label="備忘內容">${esc(memoDraft)}</textarea>${memoImg?`<div style="position:relative;display:inline-block;max-width:100%"><img class="mimg" src="${memoImg}" alt="預覽" style="max-height:140px;cursor:default"><button class="x" data-act="mx" style="position:absolute;top:10px;right:6px;background:rgba(0,0,0,.6);color:#fff;border-radius:99px" aria-label="移除圖片">✕</button></div>`:''}${visUi}<div class="add" style="margin-top:0"><button class="x" data-act="mp" style="border:1.5px solid var(--ln)">📷 加圖片</button><button data-act="am" style="flex:1">新增備忘</button></div></div></section>`;
 }
 function openLb(src){const lb=$('#lb');lb.innerHTML='<button aria-label="關閉">✕</button><img alt="圖片">';lb.querySelector('img').src=src;lb.hidden=false}
@@ -639,6 +644,7 @@ document.addEventListener('input',e=>{
 });
 function render(){
   if(dayEdit&&dayDraft)collectDraft();
+  if(editMemo&&$('#me_t'))memoEdit.text=$('#me_t').value;
   calcMe();
   $('#ppl').innerHTML=pplV();
   $('#xp').innerHTML=xpV();
@@ -664,7 +670,7 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act]');if(!b||!db)return;
   const a=b.dataset.act,d=b.dataset,v=id=>($('#'+id)||{value:''}).value.trim();
   if(ro&&!VIEW.has(a)){toast(ROMSG,null);return}
-  if(a==='tab'){tab=d.t;dayEdit=false;dayDraft=null;render()}
+  if(a==='tab'){tab=d.t;dayEdit=false;dayDraft=null;editMemo='';render()}
   else if(a==='ig'){ingOpen[d.k]=!ingOpen[d.k];render()}
   else if(a==='xe'){expOpen=expOpen===d.i?'':d.i;render()}
   else if(a==='pe'){editPpl=d.i;render();const f=$('#pe_n');if(f){f.focus();f.select()}}
@@ -755,6 +761,12 @@ document.addEventListener('click',e=>{
   else if(a==='ag'){const x=v('gt');if(x)put('gear',uid(),{text:x,qty:v('gq'),done:false,t:Date.now()})}
   else if(a==='af_eat'||a==='af_buy'){const k=a.slice(3),x=v('f_'+k);if(x)put('food',uid(),{kind:k,text:x,qty:v('q_'+k),own:v('c_'+k),url:normUrl(v('u_'+k)),hours:v('h_'+k),ppl:k==='eat'?wishSel.filter(id=>D.people.some(p=>p.id===id)):[],done:false,t:Date.now()});if(x&&k==='eat')wishSel=[]}
   else if(a==='am'){const x=v('mt');if(!x&&!memoImg)return;put('memo',uid(),{text:x,img:memoImg||'',vis:memoVis.filter(id=>D.people.some(p=>p.id===id)),t:Date.now()});memoImg='';memoDraft='';memoVis=[]}
+  else if(a==='mE'){const m=D.memo.find(f=>f.id===d.i);if(!m)return;if(!canEditMemo(m)){toast('只有新增這則備忘的人可以編輯',null);return}editMemo=d.i;memoEdit={text:m.text||'',img:m.img||'',vis:Array.isArray(m.vis)?m.vis.slice():[]};render()}
+  else if(a==='mEc'){editMemo='';render()}
+  else if(a==='mEv'){memoEdit.vis=memoEdit.vis.includes(d.p)?memoEdit.vis.filter(i=>i!==d.p):[...memoEdit.vis,d.p];b.classList.toggle('on')}
+  else if(a==='mEx'){memoEdit.text=($('#me_t')||{value:memoEdit.text}).value;memoEdit.img='';render()}
+  else if(a==='mEp'){const f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=()=>{const file=f.files[0];if(!file)return;shrink(file,900,u=>{if(!u){$('#sync').textContent='⚠️ 讀不到這張圖片';return}memoEdit.text=($('#me_t')||{value:memoEdit.text}).value;memoEdit.img=u;render()})};f.click()}
+  else if(a==='mEs'){const m=D.memo.find(f=>f.id===d.i);if(!m||!canEditMemo(m))return;const text=v('me_t');if(!text&&!memoEdit.img){toast('文字和圖片至少要有一樣',null);return}upd('memo',d.i,{text,img:memoEdit.img||'',vis:memoEdit.vis.filter(id=>D.people.some(p=>p.id===id)),ed:true});editMemo='';render()}
   else if(a==='mvt'){memoVis=memoVis.includes(d.p)?memoVis.filter(i=>i!==d.p):[...memoVis,d.p];b.classList.toggle('on')}
   else if(a==='mp'){const f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=()=>{const file=f.files[0];if(!file)return;shrink(file,900,u=>{if(!u){$('#sync').textContent='⚠️ 讀不到這張圖片';return}memoDraft=($('#mt')||{value:''}).value;memoImg=u;render()})};f.click()}
   else if(a==='mx'){memoDraft=($('#mt')||{value:''}).value;memoImg='';render()}
@@ -762,6 +774,7 @@ document.addEventListener('click',e=>{
   else if(a==='tg'){upd(d.n,d.i,{done:b.checked})}
   else if(a==='dl'){
     const it=(D[d.n]||[]).find(x=>x.id===d.i),cp=it?{...it}:null;
+    if(d.n==='memo'&&it&&!canEditMemo(it)){toast('只有新增這則備忘的人可以刪除',null);return}
     if(cp)delete cp.id;
     del(d.n,d.i);
     if(cp)toast('已刪除「'+(cp.text||cp.title||(cp.img?'圖片備忘':'項目'))+'」',()=>put(d.n,d.i,cp));
