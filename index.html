@@ -145,10 +145,10 @@ button,input,select,textarea{touch-action:manipulation}
   <div id="rob"></div>
   <div id="ppl"></div>
   <div id="xp"></div>
-  <div id="adm"></div>
   <div class="tabs" id="tabs"></div>
   <div id="view"></div>
   <p class="mut sm" id="ver" style="text-align:center;margin-top:28px"></p>
+  <div id="adm"></div>
 </div>
 <div id="gate" class="card" hidden>
   <h3>加入或建立旅程</h3>
@@ -163,7 +163,7 @@ button,input,select,textarea{touch-action:manipulation}
 /* ===== 在這裡貼上你的 Firebase 設定 ===== */
 const CFG={apiKey:"AIzaSyDyUk-VMrg0YbBEgc_cueQSku8R1vZ5o_c",authDomain:"trip-plan-9cbe5.firebaseapp.com",projectId:"trip-plan-9cbe5",storageBucket:"trip-plan-9cbe5.firebasestorage.app",messagingSenderId:"42515293827",appId:"1:42515293827:web:a7f6fafa908f7c13081db6"};
 /* ======================================= */
-const VERSION='v1.54 · 2026-11-20';
+const VERSION='v1.56 · 2026-11-20';
 
 const $=s=>document.querySelector(s);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -178,7 +178,7 @@ const uid=()=>Math.random().toString(36).slice(2,9);
 const W='日一二三四五六';
 const pd=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
 const fk=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-let admMemoOpen=false,admMemoAuthor='',editMemo='',memoEdit={text:'',img:'',vis:[]},memoFilter='all',memoVis=[],ro=false,gateForce=false,BD=[],DEVT='pc',DEV='',bindReady=false,gateSkip=false,admOpen=false,verTaps=0,verT=0,memoImg='',memoDraft='',editPpl='',dayDraft=null,expOpen='',ingOpen={},dayEdit=false,qtyEdit='',xpOpen=false,undo=null,undoT=0,expTab='add',splitMode='eq',pplOpen=false,gearOpen='',wishSel=[],editWish='',wishOpen='',editItem='',ownOpen='',editExp='',gearTab='shared',me='',dragging=false,code='',db=null,tab='trip',pend=false,selDay='',foodTab='eat';
+let lbOpen={},admMemoOpen=false,admMemoAuthor='',editMemo='',memoEdit={text:'',img:'',vis:[]},memoFilter='all',memoVis=[],ro=false,gateForce=false,BD=[],DEVT='pc',DEV='',bindReady=false,gateSkip=false,admOpen=false,verTaps=0,verT=0,memoImg='',memoDraft='',editPpl='',dayDraft=null,expOpen='',ingOpen={},dayEdit=false,qtyEdit='',xpOpen=false,undo=null,undoT=0,expTab='add',splitMode='eq',pplOpen=false,gearOpen='',wishSel=[],editWish='',wishOpen='',editItem='',ownOpen='',editExp='',gearTab='shared',me='',dragging=false,code='',db=null,tab='trip',pend=false,selDay='',foodTab='eat';
 let M={name:'我們的旅程',start:'',end:'',cur:'NTD'};
 const D={log:[],bindings:[],settled:[],pitem:[],notes:[],items:[],gear:[],food:[],exp:[],memo:[],people:[]};
 try{code=decodeURIComponent(location.hash.slice(1))||localStorage.getItem('tripcode')||''}catch(e){}
@@ -330,7 +330,7 @@ const viewInfo=nd=>{
   });
   if(ML.length)L.push(`<div class="vsec"><div class="vt">餐食</div>${ML.join('')}</div>`);
   const stRows=staysOf(nd).map(k=>{
-    const rr=roomsOf(nd,k).filter(mk=>nd[rlk(mk)]||parseFloat(nd[mk+'_amt'])>0).map(mk=>`<div class="vi"><div style="padding-left:8px">🛏 ${nd[rlk(mk)]?`<b>${esc(nd[rlk(mk)])}</b>`:''}${mealSum(mk,nd,0)}</div></div>`);
+    const rr=roomsOf(nd,k).filter(mk=>nd[rlk(mk)]||parseFloat(nd[mk+'_amt'])>0).map(mk=>{const lb=nd[rlk(mk)],sm=mealSum(mk,nd,0);return lb?`<div class="vi"><div style="padding-left:8px">🛏 <b>${esc(lb)}</b>${sm}</div></div>`:`<div class="vi"><div>${sm}</div></div>`});
     if(!(nd[k]||nd[k+'_url']||rr.length))return '';
     return `<div class="vi"><div><b>${esc(nd[k]||'')}</b>${lkb(nd[k+'_url'])}</div></div>`+rr.join('');
   }).filter(Boolean);
@@ -357,7 +357,7 @@ function tripV(){
     const chips=ownOpen!==c?'':D.people.length?`<div class="chips" style="margin:4px 0 6px 42px">${byT(D.people).map(p=>`<button class="pc ${ow.includes(p.id)?'on':''}" data-act="ot" data-c="${c}" data-i="${p.id}">${esc(p.name)}</button>`).join('')}</div>`:'<div class="mut sm" style="margin:2px 0 6px 42px">請先在上方「參加人員」加入</div>';
     const mode=nd['m_'+c+'_mode']==='cook'?'cook':'out',ing=String(nd['m_'+c+'_ing']||'');
     return `<div class="fw"><label><span>${l}</span><input class="dayf" id="m_${c}" value="${esc(nd['m_'+c]||'')}" placeholder="吃什麼、哪裡吃" aria-label="${l}" style="flex:1">${lkb(mode==='cook'?'':nd['m_'+c+'_url'])}<button class="owb ${ow.length?'has':''}" data-act="ow" data-c="${c}" aria-label="${l}負責人">${ow.length?ow.map(id=>nm(id)).join('、'):'＋負責人'}</button></label>${mode==='cook'&&ing.trim()?`<div class="ingl mut sm" style="margin:0 0 4px 42px">🍳 ${esc(ing)}</div>`:''}${mealSum('m_'+c,nd)}<div class="urlrow"><div class="mt chips" style="margin:0 0 4px"><button class="pc ${mode==='out'?'on':''}" data-act="mm" data-c="${c}" data-m="out">外食</button><button class="pc ${mode==='cook'?'on':''}" data-act="mm" data-c="${c}" data-m="cook">自煮</button></div><input class="dayf" id="u_${c}" value="${esc(nd['m_'+c+'_url']||'')}" placeholder="網址（可留空）" aria-label="${l}網址" ${mode==='out'?'':'hidden'}><input class="dayf" id="g_${c}" value="${esc(ing)}" placeholder="食材，用逗號隔開，例如：雞腿肉, 洋蔥" aria-label="${l}食材" ${mode==='cook'?'':'hidden'}>${moneyPanel('m_'+c,nd)}</div>${chips}</div>`}).join('')}</div>
-  <div class="mut sm">住宿</div>${staysOf(nd).map((k,i,arr)=>{const rooms=roomsOf(nd,k);return `<div style="border:1.5px solid color-mix(in srgb,var(--pu) 35%,var(--ln));border-radius:8px;padding:8px 10px;margin:4px 0 10px"><div class="fw"><div style="display:flex;gap:6px;align-items:center"><input class="dayf" id="${k}" value="${esc(nd[k]||'')}" placeholder="${arr.length>1?'第 '+(i+1)+' 間：':''}民宿或旅館名稱、地址" aria-label="住宿地點" style="flex:1;margin:0">${lkb(nd[k+'_url'])}${arr.length>1?`<button class="x" data-act="sr" data-k="${k}" aria-label="移除這間住宿">✕</button>`:''}</div><div class="urlrow" style="margin-left:0"><input class="dayf" id="u_${k}" value="${esc(nd[k+'_url']||'')}" placeholder="網址（可留空）" aria-label="住宿網址"></div></div>${rooms.map(mk=>`<div class="fw" style="margin:6px 0 2px 6px"><div style="display:flex;gap:6px;align-items:center"><span class="mut sm" style="flex:0 0 auto">🛏</span><input class="dayf" id="lb_${mk}" value="${esc(nd[rlk(mk)]||'')}" placeholder="房型（例如：2人房，可留空）" aria-label="房型" style="flex:1;margin:0">${rooms.length>1?`<button class="x" data-act="rr" data-k="${k}" data-m="${mk}" aria-label="移除這個房型">✕</button>`:''}</div>${mealSum(mk,nd,6)}<div class="urlrow" style="margin-left:0">${moneyPanel(mk,nd)}</div></div>`).join('')}<button class="x" data-act="rad" data-k="${k}" style="padding:2px 0 0 6px;font-size:13px;color:var(--ac)">＋ 新增房型</button></div>`}).join('')}<button class="x" data-act="sad" style="padding:2px 0;font-size:13px;color:var(--ac)">＋ 再加一間住宿</button>`:viewInfo(nd)}`+
+  <div class="mut sm">住宿</div>${staysOf(nd).map((k,i,arr)=>{const rooms=roomsOf(nd,k);return `<div style="border:1.5px solid color-mix(in srgb,var(--pu) 35%,var(--ln));border-radius:8px;padding:8px 10px;margin:4px 0 10px"><div class="fw"><div style="display:flex;gap:6px;align-items:center"><input class="dayf" id="${k}" value="${esc(nd[k]||'')}" placeholder="${arr.length>1?'第 '+(i+1)+' 間：':''}民宿或旅館名稱、地址" aria-label="住宿地點" style="flex:1;margin:0">${lkb(nd[k+'_url'])}${arr.length>1?`<button class="x" data-act="sr" data-k="${k}" aria-label="移除這間住宿">✕</button>`:''}</div><div class="urlrow" style="margin-left:0"><input class="dayf" id="u_${k}" value="${esc(nd[k+'_url']||'')}" placeholder="網址（可留空）" aria-label="住宿網址"></div></div>${rooms.map(mk=>{const showLb=rooms.length>1||!!nd[rlk(mk)]||!!lbOpen[selDay+'_'+mk];return `<div style="margin:6px 0 2px ${showLb?6:0}px">${showLb?`<div style="display:flex;gap:6px;align-items:center"><span class="mut sm" style="flex:0 0 auto">🛏</span><input class="dayf" id="lb_${mk}" value="${esc(nd[rlk(mk)]||'')}" placeholder="房型（例如：2人房，可留空）" aria-label="房型" style="flex:1;margin:0">${rooms.length>1?`<button class="x" data-act="rr" data-k="${k}" data-m="${mk}" aria-label="移除這個房型">✕</button>`:''}</div>`:''}${mealSum(mk,nd,showLb?6:0)}${moneyPanel(mk,nd)}</div>`}).join('')}${rooms.length===1&&!nd[rlk(rooms[0])]&&!lbOpen[selDay+'_'+rooms[0]]?`<button class="x" data-act="lbo" data-m="${rooms[0]}" style="padding:2px 8px 0 6px;font-size:13px;color:var(--ac)">🛏 填房型名稱</button>`:''}<button class="x" data-act="rad" data-k="${k}" style="padding:2px 0 0 6px;font-size:13px;color:var(--ac)">＋ 新增房型</button></div>`}).join('')}<button class="x" data-act="sad" style="padding:2px 0;font-size:13px;color:var(--ac)">＋ 再加一間住宿</button>`:viewInfo(nd)}`+
   (it.length?it.map(t=>t.id===editItem?itemEdit(t):`<div class="it" style="flex-wrap:wrap"><b>${esc(t.time||'—')}</b><span>${lk(t.text)}</span>${lkb(t.url)}<button class="x" data-act="ie" data-i="${t.id}" aria-label="編輯">✎</button><button class="x" data-act="dl" data-n="items" data-i="${t.id}" aria-label="刪除">✕</button>${t.hours?`<div class="mut sm" style="flex:0 0 100%;padding-left:62px;margin-top:-4px">🕒 ${esc(t.hours)}</div>`:''}${t.by?`<div style="flex:0 0 100%;padding-left:62px;margin-top:-4px">${byTag(t,'✎ ')}</div>`:''}</div>`).join(''):'<div class="mut">還沒有安排</div>')+
   `<div class="fw" style="margin-top:10px"><div class="add" style="margin-top:0"><input type="time" id="t_${k}" aria-label="時間"><input id="x_${k}" placeholder="去哪裡、做什麼" aria-label="行程內容"><button data-act="ai" data-d="${k}">加入</button></div><div class="urlrow" style="margin-left:0"><input id="w_${k}" placeholder="網址（可留空）" aria-label="網址"><input id="h_${k}" placeholder="營業時間（可留空，例如 10:00–18:00，週一公休）" aria-label="營業時間" style="margin-top:6px"></div></div></section>`;
 }
@@ -483,7 +483,7 @@ function buildText(){
       if(amt>0)t+=`｜${mn(amt)}`;
       L.push(t);
     });
-    staysOf(nd).forEach(k=>{if(nd[k]||nd[k+'_url'])L.push('  住宿：'+(nd[k]||'')+(nd[k+'_url']?' '+nd[k+'_url']:''));roomsOf(nd,k).forEach(mk=>{const sa=parseFloat(nd[mk+'_amt']),lb=nd[rlk(mk)];if(lb||sa>0)L.push('    房型：'+(lb||'')+(sa>0?`｜${mn(sa)}`:''))})});
+    staysOf(nd).forEach(k=>{if(nd[k]||nd[k+'_url'])L.push('  住宿：'+(nd[k]||'')+(nd[k+'_url']?' '+nd[k+'_url']:''));roomsOf(nd,k).forEach(mk=>{const sa=parseFloat(nd[mk+'_amt']),lb=nd[rlk(mk)];if(lb)L.push('    房型：'+lb+(sa>0?`｜${mn(sa)}`:''));else if(sa>0)L.push('    住宿金額：'+mn(sa))})});
     L.push('');
   });
   L.push('■ 共同裝備');
@@ -689,6 +689,7 @@ document.addEventListener('click',e=>{
   else if(a==='pe'){editPpl=d.i;render();const f=$('#pe_n');if(f){f.focus();f.select()}}
   else if(a==='pec'){editPpl='';render()}
   else if(a==='pes'){const nn=v('pe_n');if(!nn)return;upd('people',d.i,{name:nn});editPpl='';render()}
+  else if(a==='lbo'){if(!dayDraft)return;collectDraft();lbOpen[selDay+'_'+d.m]=true;render()}
   else if(a==='sad'){if(!dayDraft)return;collectDraft();const st=(dayDraft.stays&&dayDraft.stays.length)?dayDraft.stays.slice():['stay'];let n=2;while(st.includes('stay'+n))n++;st.push('stay'+n);dayDraft.stays=st;render()}
   else if(a==='sr'){if(!dayDraft)return;collectDraft();const k=d.k;roomsOf(dayDraft,k).forEach(mk=>clearRoom(dayDraft,mk));dayDraft[k]='';dayDraft[k+'_url']='';dayDraft[k+'_rooms']=null;let st=staysOf(dayDraft).filter(x=>x!==k);if(!st.length)st=['stay'];dayDraft.stays=st;render()}
   else if(a==='rad'){if(!dayDraft)return;collectDraft();const k=d.k,rs=roomsOf(dayDraft,k).slice();let n=2;while(rs.includes(k+'_r'+n))n++;rs.push(k+'_r'+n);dayDraft[k+'_rooms']=rs;render()}
@@ -878,7 +879,7 @@ function start(){
   try{DEV=localStorage.getItem('tripdev')||'';if(!DEV){DEV=uid()+uid();localStorage.setItem('tripdev',DEV)}}catch(e){DEV=DEV||uid()+uid()}
   DEVT=detectType();
   try{gateSkip=sessionStorage.getItem('gskip_'+code)==='1'}catch(e){}
-  $('#ver').onclick=()=>{clearTimeout(verT);verTaps++;verT=setTimeout(()=>{verTaps=0},2500);if(verTaps>=5){verTaps=0;admOpen=!admOpen;render()}};
+  $('#ver').onclick=()=>{clearTimeout(verT);verTaps++;verT=setTimeout(()=>{verTaps=0},2500);if(verTaps>=5){verTaps=0;admOpen=!admOpen;render();if(admOpen){const ad=$('#adm');if(ad&&ad.scrollIntoView)ad.scrollIntoView({behavior:'smooth',block:'start'})}}};
   try{me=localStorage.getItem('tripme_'+code)||''}catch(e){}
   $('#gate').hidden=true;$('#app').hidden=false;
   try{localStorage.setItem('tripcode',code)}catch(e){}
