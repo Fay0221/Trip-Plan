@@ -163,7 +163,7 @@ button,input,select,textarea{touch-action:manipulation}
 /* ===== 在這裡貼上你的 Firebase 設定 ===== */
 const CFG={apiKey:"AIzaSyDyUk-VMrg0YbBEgc_cueQSku8R1vZ5o_c",authDomain:"trip-plan-9cbe5.firebaseapp.com",projectId:"trip-plan-9cbe5",storageBucket:"trip-plan-9cbe5.firebasestorage.app",messagingSenderId:"42515293827",appId:"1:42515293827:web:a7f6fafa908f7c13081db6"};
 /* ======================================= */
-const VERSION='v1.57 · 2026-11-20';
+const VERSION='v1.58 · 2026-11-20';
 
 const $=s=>document.querySelector(s);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -178,7 +178,7 @@ const uid=()=>Math.random().toString(36).slice(2,9);
 const W='日一二三四五六';
 const pd=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
 const fk=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-let tagOpen={},lbOpen={},admMemoOpen=false,admMemoAuthor='',editMemo='',memoEdit={text:'',img:'',vis:[]},memoFilter='all',memoVis=[],ro=false,gateForce=false,BD=[],DEVT='pc',DEV='',bindReady=false,gateSkip=false,admOpen=false,verTaps=0,verT=0,memoImg='',memoDraft='',editPpl='',dayDraft=null,expOpen='',ingOpen={},dayEdit=false,qtyEdit='',xpOpen=false,undo=null,undoT=0,expTab='add',splitMode='eq',pplOpen=false,gearOpen='',wishSel=[],editWish='',wishOpen='',editItem='',ownOpen='',editExp='',gearTab='shared',me='',dragging=false,code='',db=null,tab='trip',pend=false,selDay='',foodTab='eat';
+let itemOpen={},newItem=blankItem(),itemDraft=null,skipCollect=false,tagOpen={},lbOpen={},admMemoOpen=false,admMemoAuthor='',editMemo='',memoEdit={text:'',img:'',vis:[]},memoFilter='all',memoVis=[],ro=false,gateForce=false,BD=[],DEVT='pc',DEV='',bindReady=false,gateSkip=false,admOpen=false,verTaps=0,verT=0,memoImg='',memoDraft='',editPpl='',dayDraft=null,expOpen='',ingOpen={},dayEdit=false,qtyEdit='',xpOpen=false,undo=null,undoT=0,expTab='add',splitMode='eq',pplOpen=false,gearOpen='',wishSel=[],editWish='',wishOpen='',editItem='',ownOpen='',editExp='',gearTab='shared',me='',dragging=false,code='',db=null,tab='trip',pend=false,selDay='',foodTab='eat';
 let M={name:'我們的旅程',start:'',end:'',cur:'NTD'};
 const D={log:[],bindings:[],settled:[],pitem:[],notes:[],items:[],gear:[],food:[],exp:[],memo:[],people:[]};
 try{code=decodeURIComponent(location.hash.slice(1))||localStorage.getItem('tripcode')||''}catch(e){}
@@ -201,7 +201,7 @@ const del=(n,id,quiet)=>{
   return p;
 };
 const putm=(n,id,d)=>ro?roBlock():wr(C(n).doc(id).set({...d,...meta()},{merge:true}));
-const VIEW=new Set(['bt','tab','sd','ft','gs','es','xe','ig','po','mi','bd','bs','gk','ax','xo','xd','xc']);
+const VIEW=new Set(['itx','bt','tab','sd','ft','gs','es','xe','ig','po','mi','bd','bs','gk','ax','xo','xd','xc']);
 const fmtAt=t=>{try{return new Date(t).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})}catch(e){return ''}};
 const tagRaw=(x,pre)=>{const p=D.people.find(q=>q.id===x.by);return p?`<span class="mut sm">${pre||''}${esc(p.name)} · ${fmtAt(x.at)}</span>`:''};
 const byTag=(x,pre)=>tagOpen[x.id]?tagRaw(x,pre):'';
@@ -315,7 +315,38 @@ function syncIng(notes){
   buys.forEach(x=>{if(x.auto&&!x.qm&&!x.done&&cnt[key(x)]===undefined)del('food',x.id,true)});
 }
 const saveNote=p=>{putm('notes',selDay,p);const has=D.notes.some(n=>n.id===selDay);const nn=has?D.notes.map(n=>n.id===selDay?{...n,...p}:n):[...D.notes,{id:selDay,...p}];syncIng(nn);syncMealExp(nn)};
-const itemEdit=t=>`<div class="it" style="flex-direction:column;align-items:stretch;gap:6px"><div class="add" style="margin:0"><input type="time" id="ei_t" value="${esc(t.time||'')}" aria-label="時間"><input id="ei_x" value="${esc(t.text)}" aria-label="行程內容"></div><input id="ei_u" value="${esc(t.url||'')}" placeholder="網址（可留空）" aria-label="網址"><input id="ei_h" value="${esc(t.hours||'')}" placeholder="營業時間（可留空，例如 10:00–18:00，週一公休）" aria-label="營業時間"><div class="add" style="margin:0"><button data-act="is" data-i="${t.id}">儲存</button><button class="x" data-act="ic" style="border:1.5px solid var(--ln)">取消</button></div></div>`;
+function blankItem(){return {time:'',text:'',note:'',hours:'',meal:'',places:[{name:'',url:''}]}}
+const placesOf=t=>t.places&&t.places.length?t.places:(t.url?[{name:'',url:t.url}]:[]);
+function readItemForm(p,keep){
+  const places=[];let i=0;
+  while($('#'+p+'_pn'+i)){const n=$('#'+p+'_pn'+i).value.trim(),u=$('#'+p+'_pu'+i).value.trim();if(keep||n||u)places.push({name:n,url:keep?u:normUrl(u)});i++}
+  if(!places.length)places.push({name:'',url:''});
+  return {time:$('#'+p+'_t').value,text:$('#'+p+'_x').value.trim(),note:$('#'+p+'_n').value.trim(),hours:$('#'+p+'_h').value.trim(),meal:$('#'+p+'_m').value,places:keep?places:places.filter(x=>x.name||x.url)};
+}
+function itemExtra(p,d){
+  const pl=d.places&&d.places.length?d.places:[{name:'',url:''}];
+  return pl.map((x,i)=>`<div class="add" style="margin:0 0 6px"><input id="${p}_pn${i}" value="${esc(x.name)}" placeholder="地點名稱" aria-label="地點名稱" style="flex:1"><input id="${p}_pu${i}" value="${esc(x.url)}" placeholder="網址（可留空）" aria-label="地點網址" style="flex:1">${pl.length>1?`<span class="mt"><button class="x" data-act="plx" data-p="${p}" data-i="${i}" aria-label="移除地點">✕</button></span>`:''}</div>`).join('')+
+    `<span class="mt"><button class="x" data-act="pla" data-p="${p}" style="padding:2px 0;font-size:13px;color:var(--ac)">＋ 新增地點</button></span>`+
+    `<input id="${p}_h" value="${esc(d.hours||'')}" placeholder="營業時間（可留空，例如 10:00–18:00，週一公休）" aria-label="營業時間" style="margin-top:6px">`+
+    `<select id="${p}_m" aria-label="是否用餐" style="margin-top:6px"><option value="">不是用餐</option>${Object.keys(MEAL).map(c=>`<option value="${c}" ${d.meal===c?'selected':''}>用餐：${MEAL[c]}</option>`).join('')}</select>`+
+    `<input id="${p}_n" value="${esc(d.note||'')}" placeholder="備註（顯示在行程下方）" aria-label="備註" style="margin-top:6px">`;
+}
+const draftOf=t=>({time:t.time||'',text:t.text||'',note:t.note||'',hours:t.hours||'',meal:t.meal||'',places:placesOf(t).map(x=>({name:x.name||'',url:x.url||''}))});
+const itemEdit=t=>{const d=(editItem===t.id&&itemDraft)?itemDraft:draftOf(t);return `<div class="it" style="flex-direction:column;align-items:stretch;gap:6px"><div class="add" style="margin:0"><input type="time" id="ei_t" value="${esc(d.time)}" aria-label="時間"><input id="ei_x" value="${esc(d.text)}" aria-label="行程名稱"></div>${itemExtra('ei',d)}<div class="add" style="margin:6px 0 0"><button data-act="is" data-i="${t.id}">儲存</button><button class="x" data-act="ic" style="border:1.5px solid var(--ln)">取消</button></div></div>`};
+const mealInfo=(nd,c)=>{
+  const nmx=nd['m_'+c],cook=nd['m_'+c+'_mode']==='cook',url=nd['m_'+c+'_url'],ing=nd['m_'+c+'_ing'];
+  const ow=(Array.isArray(nd['o_'+c])?nd['o_'+c]:[]).filter(id=>D.people.some(p=>p.id===id));
+  if(!nmx&&!url&&!(cook&&ing))return `🍽 ${MEAL[c]}（上方餐食還沒填）`;
+  return `🍽 ${MEAL[c]}：${esc(nmx||'')}${cook?'（自煮）':lkb(url)}${ow.length?' 👤 '+ow.map(id=>nm(id)).join('、'):''}`;
+};
+const itemRow=t=>{
+  const pls=placesOf(t),nd=D.notes.find(n=>n.id===t.date)||{},hasDet=pls.length>0||!!t.hours,open=itemOpen[t.id],pad='flex:0 0 100%;padding-left:62px;margin-top:-4px';
+  return `<div class="it" style="flex-wrap:wrap"><b>${esc(t.time||'—')}</b><span data-act="itx" data-k="${t.id}" style="cursor:pointer">${lk(t.text)}${hasDet?` <span class="mut sm">${open?'▴':'▾'}</span>`:''}</span><button class="x" data-act="ie" data-i="${t.id}" aria-label="編輯">✎</button><button class="x" data-act="dl" data-n="items" data-i="${t.id}" aria-label="刪除">✕</button>`+
+    (t.meal?`<div class="mut sm" style="${pad}">${mealInfo(nd,t.meal)}</div>`:'')+
+    (t.note?`<div class="mut sm" style="${pad}">📝 ${esc(t.note)}</div>`:'')+
+    (open?`<div class="mut sm" style="${pad}">${pls.map(p=>`<div>📍 ${esc(p.name||'地點')}${lkb(p.url)}</div>`).join('')}${t.hours?`<div>🕒 ${esc(t.hours)}</div>`:''}${t.by?`<div><button class="x" data-act="bt" data-k="${t.id}" style="padding:0 4px;font-size:12px">${tagOpen[t.id]?tagRaw(t,'✎ '):'ⓘ 修改紀錄'}</button></div>`:''}</div>`:'')+
+  `</div>`;
+};
 const viewInfo=nd=>{
   const row=(l,h)=>`<div class="vi"><span>${l}</span><div>${h}</div></div>`,L=[],ML=[];
   if(nd.text)L.push(`<div class="hl">${esc(nd.text)}</div>`);
@@ -360,8 +391,8 @@ function tripV(){
     const mode=nd['m_'+c+'_mode']==='cook'?'cook':'out',ing=String(nd['m_'+c+'_ing']||'');
     return `<div class="fw"><label><span>${l}</span><input class="dayf" id="m_${c}" value="${esc(nd['m_'+c]||'')}" placeholder="吃什麼、哪裡吃" aria-label="${l}" style="flex:1">${lkb(mode==='cook'?'':nd['m_'+c+'_url'])}<button class="owb ${ow.length?'has':''}" data-act="ow" data-c="${c}" aria-label="${l}負責人">${ow.length?ow.map(id=>nm(id)).join('、'):'＋負責人'}</button></label>${mode==='cook'&&ing.trim()?`<div class="ingl mut sm" style="margin:0 0 4px 42px">🍳 ${esc(ing)}</div>`:''}${mealSum('m_'+c,nd)}<div class="urlrow"><div class="mt chips" style="margin:0 0 4px"><button class="pc ${mode==='out'?'on':''}" data-act="mm" data-c="${c}" data-m="out">外食</button><button class="pc ${mode==='cook'?'on':''}" data-act="mm" data-c="${c}" data-m="cook">自煮</button></div><input class="dayf" id="u_${c}" value="${esc(nd['m_'+c+'_url']||'')}" placeholder="網址（可留空）" aria-label="${l}網址" ${mode==='out'?'':'hidden'}><input class="dayf" id="g_${c}" value="${esc(ing)}" placeholder="食材，用逗號隔開，例如：雞腿肉, 洋蔥" aria-label="${l}食材" ${mode==='cook'?'':'hidden'}>${moneyPanel('m_'+c,nd)}</div>${chips}</div>`}).join('')}</div>
   <div class="mut sm">住宿</div>${staysOf(nd).map((k,i,arr)=>{const rooms=roomsOf(nd,k);return `<div style="border:1.5px solid color-mix(in srgb,var(--pu) 35%,var(--ln));border-radius:8px;padding:8px 10px;margin:4px 0 10px"><div class="fw"><div style="display:flex;gap:6px;align-items:center"><input class="dayf" id="${k}" value="${esc(nd[k]||'')}" placeholder="${arr.length>1?'第 '+(i+1)+' 間：':''}民宿或旅館名稱、地址" aria-label="住宿地點" style="flex:1;margin:0">${lkb(nd[k+'_url'])}${arr.length>1?`<button class="x" data-act="sr" data-k="${k}" aria-label="移除這間住宿">✕</button>`:''}</div><div class="urlrow" style="margin-left:0"><input class="dayf" id="u_${k}" value="${esc(nd[k+'_url']||'')}" placeholder="網址（可留空）" aria-label="住宿網址"></div></div>${rooms.map(mk=>{const showLb=rooms.length>1||!!nd[rlk(mk)]||!!lbOpen[selDay+'_'+mk];return `<div style="margin:6px 0 2px ${showLb?6:0}px">${showLb?`<div style="display:flex;gap:6px;align-items:center"><span class="mut sm" style="flex:0 0 auto">🛏</span><input class="dayf" id="lb_${mk}" value="${esc(nd[rlk(mk)]||'')}" placeholder="房型（例如：2人房，可留空）" aria-label="房型" style="flex:1;margin:0">${rooms.length>1?`<button class="x" data-act="rr" data-k="${k}" data-m="${mk}" aria-label="移除這個房型">✕</button>`:''}</div>`:''}${mealSum(mk,nd,showLb?6:0)}${moneyPanel(mk,nd)}</div>`}).join('')}${rooms.length===1&&!nd[rlk(rooms[0])]&&!lbOpen[selDay+'_'+rooms[0]]?`<button class="x" data-act="lbo" data-m="${rooms[0]}" style="padding:2px 8px 0 6px;font-size:13px;color:var(--ac)">🛏 填房型名稱</button>`:''}<button class="x" data-act="rad" data-k="${k}" style="padding:2px 0 0 6px;font-size:13px;color:var(--ac)">＋ 新增房型</button></div>`}).join('')}<button class="x" data-act="sad" style="padding:2px 0;font-size:13px;color:var(--ac)">＋ 再加一間住宿</button>`:viewInfo(nd)}`+
-  (it.length?it.map(t=>t.id===editItem?itemEdit(t):`<div class="it" style="flex-wrap:wrap"><b>${esc(t.time||'—')}</b><span data-act="bt" data-k="${t.id}">${lk(t.text)}</span>${lkb(t.url)}<button class="x" data-act="ie" data-i="${t.id}" aria-label="編輯">✎</button><button class="x" data-act="dl" data-n="items" data-i="${t.id}" aria-label="刪除">✕</button>${t.hours?`<div class="mut sm" style="flex:0 0 100%;padding-left:62px;margin-top:-4px">🕒 ${esc(t.hours)}</div>`:''}${t.by&&tagOpen[t.id]?`<div style="flex:0 0 100%;padding-left:62px;margin-top:-4px">${byTag(t,'✎ ')}</div>`:''}</div>`).join(''):'<div class="mut">還沒有安排</div>')+
-  `<div class="fw" style="margin-top:10px"><div class="add" style="margin-top:0"><input type="time" id="t_${k}" aria-label="時間"><input id="x_${k}" placeholder="去哪裡、做什麼" aria-label="行程內容"><button data-act="ai" data-d="${k}">加入</button></div><div class="urlrow" style="margin-left:0"><input id="w_${k}" placeholder="網址（可留空）" aria-label="網址"><input id="h_${k}" placeholder="營業時間（可留空，例如 10:00–18:00，週一公休）" aria-label="營業時間" style="margin-top:6px"></div></div></section>`;
+  (it.length?it.map(t=>t.id===editItem?itemEdit(t):itemRow(t)).join(''):'<div class="mut">還沒有安排</div>')+
+  `<div class="fw" style="margin-top:10px"><div class="add" style="margin-top:0"><input type="time" id="ni_t" value="${esc(newItem.time)}" aria-label="時間"><input id="ni_x" value="${esc(newItem.text)}" placeholder="行程名稱" aria-label="行程名稱"><button data-act="ai" data-d="${k}">加入</button></div><div class="urlrow" style="margin-left:0">${itemExtra('ni',newItem)}</div></div></section>`;
 }
 const pdone=x=>!!(x.done&&typeof x.done==='object'&&x.done[me]);
 const prow=x=>`<div class="it" style="flex-wrap:wrap"><input type="checkbox" data-act="tp" data-i="${x.id}" ${pdone(x)?'checked':''} aria-label="完成"><span class="${pdone(x)?'done':''}" data-act="bt" data-k="${x.id}">${esc(x.text)}</span><button class="x" data-act="dl" data-n="pitem" data-i="${x.id}" aria-label="刪除">✕</button>${!x.who&&x.by&&tagOpen[x.id]?`<div style="flex:0 0 100%;padding-left:28px;margin-top:-2px">${byTag(x,'新增：')}</div>`:''}</div>`;
@@ -474,7 +505,13 @@ function buildText(){
     const nd=D.notes.find(n=>n.id===k)||{};
     if(nd.weather)L.push('  天氣：'+nd.weather);
     if(nd.text)L.push('  重點：'+nd.text);
-    D.items.filter(x=>x.date===k).sort((a,b)=>(a.time||'99:99').localeCompare(b.time||'99:99')).forEach(t=>L.push(`  ${t.time||'--:--'} ${t.text}${t.url?' '+t.url:''}${t.hours?'（營業 '+t.hours+'）':''}`));
+    D.items.filter(x=>x.date===k).sort((a,b)=>(a.time||'99:99').localeCompare(b.time||'99:99')).forEach(t=>{
+      L.push(`  ${t.time||'--:--'} ${t.text}${t.meal?'（'+MEAL[t.meal]+'）':''}`);
+      placesOf(t).forEach(p=>L.push('    地點：'+(p.name||'')+(p.url?' '+p.url:'')));
+      if(t.hours)L.push('    營業時間：'+t.hours);
+      if(t.meal){const c=t.meal,u=nd['m_'+c+'_url'];L.push('    餐食：'+(nd['m_'+c]||'（尚未填寫）')+(nd['m_'+c+'_mode']==='cook'?'（自煮）':(u?' '+u:'')))}
+      if(t.note)L.push('    備註：'+t.note);
+    });
     ['b','l','s','d','n'].forEach(c=>{
       const nmx=nd['m_'+c],cook=nd['m_'+c+'_mode']==='cook',ing=nd['m_'+c+'_ing'],url=nd['m_'+c+'_url'],amt=parseFloat(nd['m_'+c+'_amt']);
       const ow=(Array.isArray(nd['o_'+c])?nd['o_'+c]:[]).filter(okid).map(nr);
@@ -659,6 +696,8 @@ document.addEventListener('input',e=>{
 });
 function render(){
   if(dayEdit&&dayDraft)collectDraft();
+  if(!skipCollect){if(editItem&&itemDraft&&$('#ei_x'))Object.assign(itemDraft,readItemForm('ei',true));if($('#ni_x'))Object.assign(newItem,readItemForm('ni',true))}
+  skipCollect=false;
   if(editMemo&&$('#me_t'))memoEdit.text=$('#me_t').value;
   calcMe();
   $('#ppl').innerHTML=pplV();
@@ -750,9 +789,9 @@ document.addEventListener('click',e=>{
   else if(a==='wp'){wishOpen=wishOpen===d.i?'':d.i;render()}
   else if(a==='wt'){const x=D.food.find(f=>f.id===d.i);if(!x)return;const cur=Array.isArray(x.ppl)?x.ppl:[];upd('food',x.id,{ppl:cur.includes(d.p)?cur.filter(i=>i!==d.p):[...cur,d.p]})}
   else if(a==='mm'){const c=d.c,m=d.m;if(dayEdit&&dayDraft)dayDraft['m_'+c+'_mode']=m;else saveNote({['m_'+c+'_mode']:m});b.closest('.fw').querySelectorAll('.mt .pc').forEach(x=>x.classList.toggle('on',x.dataset.m===m));$('#u_'+c).hidden=m!=='out';$('#g_'+c).hidden=m!=='cook'}
-  else if(a==='ie'){editItem=d.i;render()}
-  else if(a==='ic'){editItem='';render()}
-  else if(a==='is'){const x=v('ei_x');if(!x)return;putm('items',d.i,{time:$('#ei_t').value,text:x,url:normUrl(v('ei_u')),hours:v('ei_h')});editItem='';render()}
+  else if(a==='ie'){const t=D.items.find(x=>x.id===d.i);if(!t)return;editItem=d.i;itemDraft=draftOf(t);if(!itemDraft.places.length)itemDraft.places=[{name:'',url:''}];skipCollect=true;render()}
+  else if(a==='ic'){editItem='';itemDraft=null;render()}
+  else if(a==='is'){const o=readItemForm('ei');if(!o.text)return;putm('items',d.i,{...o,url:''});editItem='';itemDraft=null;skipCollect=true;render()}
   else if(a==='st'){const id=d.f+'_'+d.t,sd=D.settled.find(x=>x.id===id);if(sd&&String(sd.v)===d.v)del('settled',id);else put('settled',id,{v:Number(d.v)})}
   else if(a==='es'){expTab=d.k;render()}
   else if(a==='ee'){expTab='add';editExp=d.i;splitMode=(D.exp.find(x=>x.id===d.i)||{}).mode||'eq';render();const f=$('#et');if(f)f.scrollIntoView({block:'center'})}
@@ -774,7 +813,15 @@ document.addEventListener('click',e=>{
   else if(a==='ce'){catEdit=!catEdit;render()}
   else if(a==='ac'){const n=v('cn');if(!n||CT().includes(n))return;saveMeta({cats:[...CT().filter(x=>x!=='其他'),n,'其他']})}
   else if(a==='dc'){saveMeta({cats:CT().filter(x=>x!==d.k)})}
-  else if(a==='ai'){const x=v('x_'+d.d);if(x)put('items',uid(),{date:d.d,time:$('#t_'+d.d).value,text:x,url:normUrl(v('w_'+d.d)),hours:v('h_'+d.d),t:Date.now()})}
+  else if(a==='ai'){const o=readItemForm('ni');if(!o.text)return;put('items',uid(),{date:d.d,...o,url:'',t:Date.now()});newItem=blankItem();skipCollect=true;render()}
+  else if(a==='itx'){itemOpen[d.k]=!itemOpen[d.k];render()}
+  else if(a==='pla'||a==='plx'){
+    const P=d.p,dr=P==='ni'?newItem:itemDraft;if(!dr)return;
+    Object.assign(dr,readItemForm(P,true));
+    if(a==='pla')dr.places.push({name:'',url:''});else{dr.places.splice(+d.i,1);if(!dr.places.length)dr.places.push({name:'',url:''})}
+    skipCollect=true;render();
+    const el=$('#'+P+'_pn'+(a==='pla'?dr.places.length-1:Math.max(0,Math.min(+d.i,dr.places.length-1))));if(el)el.focus();
+  }
   else if(a==='ag'){const x=v('gt');if(x)put('gear',uid(),{text:x,qty:v('gq'),done:false,t:Date.now()})}
   else if(a==='af_eat'||a==='af_buy'){const k=a.slice(3),x=v('f_'+k);if(x)put('food',uid(),{kind:k,text:x,qty:v('q_'+k),own:v('c_'+k),url:normUrl(v('u_'+k)),hours:v('h_'+k),ppl:k==='eat'?wishSel.filter(id=>D.people.some(p=>p.id===id)):[],done:false,t:Date.now()});if(x&&k==='eat')wishSel=[]}
   else if(a==='am'){const x=v('mt');if(!x&&!memoImg)return;put('memo',uid(),{text:x,img:memoImg||'',vis:memoVis.filter(id=>D.people.some(p=>p.id===id)),t:Date.now()});memoImg='';memoDraft='';memoVis=[]}
