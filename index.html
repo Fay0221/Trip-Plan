@@ -28,7 +28,7 @@ h3{margin:0 0 8px;font-size:17px}
 .it{display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--ln)}
 .it b{flex:0 0 52px;color:var(--ac)}.it span{flex:1;overflow-wrap:anywhere;white-space:pre-wrap}
 .it input[type=checkbox]{width:20px;height:20px;flex:0 0 auto}
-.done{text-decoration:line-through;color:var(--mut)}
+.done{color:var(--mut);opacity:.5}
 .add{display:flex;gap:8px;margin-top:10px}.add input[type=time]{flex:0 0 112px}.add select{flex:0 0 90px}
 .mut{color:var(--mut);font-size:14px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
@@ -164,7 +164,7 @@ button,input,select,textarea{touch-action:manipulation}
 /* ===== 在這裡貼上你的 Firebase 設定 ===== */
 const CFG={apiKey:"AIzaSyDyUk-VMrg0YbBEgc_cueQSku8R1vZ5o_c",authDomain:"trip-plan-9cbe5.firebaseapp.com",projectId:"trip-plan-9cbe5",storageBucket:"trip-plan-9cbe5.firebasestorage.app",messagingSenderId:"42515293827",appId:"1:42515293827:web:a7f6fafa908f7c13081db6"};
 /* ======================================= */
-const VERSION='v1.59 · 2026-11-20';
+const VERSION='v1.60 · 2026-11-20';
 
 const $=s=>document.querySelector(s);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -179,7 +179,7 @@ const uid=()=>Math.random().toString(36).slice(2,9);
 const W='日一二三四五六';
 const pd=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
 const fk=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-let itemOpen={},newItem=blankItem(),itemDraft=null,skipCollect=false,tagAll=false,lbOpen={},admMemoOpen=false,admMemoAuthor='',editMemo='',memoEdit={text:'',img:'',vis:[]},memoFilter='all',memoVis=[],ro=false,gateForce=false,BD=[],DEVT='pc',DEV='',bindReady=false,gateSkip=false,admOpen=false,verTaps=0,verT=0,memoImg='',memoDraft='',editPpl='',dayDraft=null,expOpen='',ingOpen={},dayEdit=false,qtyEdit='',xpOpen=false,undo=null,undoT=0,expTab='add',splitMode='eq',pplOpen=false,gearOpen='',wishSel=[],editWish='',wishOpen='',editItem='',ownOpen='',editExp='',gearTab='shared',me='',dragging=false,code='',db=null,tab='trip',pend=false,selDay='',foodTab='eat';
+let eatFilterCat='*',eatFilterSt='',buyFilterSt='',eatCatEdit=false,eatCat='',itemOpen={},newItem=blankItem(),itemDraft=null,skipCollect=false,tagAll=false,lbOpen={},admMemoOpen=false,admMemoAuthor='',editMemo='',memoEdit={text:'',img:'',vis:[]},memoFilter='all',memoVis=[],ro=false,gateForce=false,BD=[],DEVT='pc',DEV='',bindReady=false,gateSkip=false,admOpen=false,verTaps=0,verT=0,memoImg='',memoDraft='',editPpl='',dayDraft=null,expOpen='',ingOpen={},dayEdit=false,qtyEdit='',xpOpen=false,undo=null,undoT=0,expTab='add',splitMode='eq',pplOpen=false,gearOpen='',wishSel=[],editWish='',wishOpen='',editItem='',ownOpen='',editExp='',gearTab='shared',me='',dragging=false,code='',db=null,tab='trip',pend=false,selDay='',foodTab='eat';
 let M={name:'我們的旅程',start:'',end:'',cur:'NTD'};
 const D={log:[],bindings:[],settled:[],pitem:[],notes:[],items:[],gear:[],food:[],exp:[],memo:[],people:[]};
 try{code=decodeURIComponent(location.hash.slice(1))||localStorage.getItem('tripcode')||''}catch(e){}
@@ -263,9 +263,9 @@ const HD='<span class="hd" title="按住拖曳排序">⠿</span>';
 const row=(n,x)=>`<div class="it" data-i="${x.id}">${n==='food'?HD:''}<input type="checkbox" data-act="tg" data-n="${n}" data-i="${x.id}" ${x.done?'checked':''} aria-label="完成"><span class="${x.done?'done':''}">${esc(x.text)}</span><button class="x" data-act="dl" data-n="${n}" data-i="${x.id}" aria-label="刪除">✕</button></div>`;
 const addRow=(id,ph,act,extra='')=>`<div class="add">${extra}<input id="${id}" placeholder="${ph}" aria-label="${ph}"><button data-act="${act}">加入</button></div>`;
 
-const wrow=x=>{if(editWish===x.id)return `<div class="it" data-i="${x.id}" style="flex-wrap:wrap"><input id="wq_t" value="${esc(x.text)}" aria-label="名稱" style="flex:1 1 100%"><input id="wq_u" value="${esc(x.url||'')}" placeholder="網址（可留空）" aria-label="網址" style="flex:1 1 100%"><input id="wq_h" value="${esc(x.hours||'')}" placeholder="營業時間（可留空，例如 10:00–18:00，週一公休）" aria-label="營業時間" style="flex:1 1 100%"><button data-act="ws" data-i="${x.id}">儲存</button><button class="x" data-act="wc" style="border:1.5px solid var(--ln)">取消</button></div>`;
+const wrow=x=>{if(editWish===x.id)return `<div class="it" data-i="${x.id}" style="flex-wrap:wrap"><input id="wq_t" value="${esc(x.text)}" aria-label="名稱" style="flex:1 1 100%"><input id="wq_u" value="${esc(x.url||'')}" placeholder="網址（可留空）" aria-label="網址" style="flex:1 1 100%"><input id="wq_h" value="${esc(x.hours||'')}" placeholder="營業時間（可留空，例如 10:00–18:00，週一公休）" aria-label="營業時間" style="flex:1 1 100%">${ECATS().length?`<select id="wq_c" aria-label="分類" style="flex:1 1 100%"><option value="">未分類</option>${ECATS().map(c=>`<option value="${esc(c)}" ${x.cat===c?'selected':''}>${esc(c)}</option>`).join('')}</select>`:''}<button data-act="ws" data-i="${x.id}">儲存</button><button class="x" data-act="wc" style="border:1.5px solid var(--ln)">取消</button></div>`;
   const ow=(Array.isArray(x.ppl)?x.ppl:[]).filter(id=>D.people.some(p=>p.id===id));
-  return `<div class="it" data-i="${x.id}" style="flex-wrap:wrap">${HD}<input type="checkbox" data-act="tg" data-n="food" data-i="${x.id}" ${x.done?'checked':''} aria-label="完成"><span class="${x.done?'done':''}" data-act="bt" data-k="${x.id}">${esc(x.text)}</span>${lkb(x.url)}<button class="owb ${ow.length?'has':''}" data-act="wp" data-i="${x.id}" aria-label="選擇人員">${ow.length?ow.map(id=>nm(id)).join('、'):'＋人員'}</button><button class="x" data-act="we" data-i="${x.id}" aria-label="編輯名稱">✎</button><button class="x" data-act="dl" data-n="food" data-i="${x.id}" aria-label="刪除">✕</button>${x.hours?`<div class="mut sm" style="flex:0 0 100%;padding-left:48px;margin-top:-4px">🕒 ${esc(x.hours)}</div>`:''}${x.by&&tagOpen[x.id]?`<div style="flex:0 0 100%;padding-left:48px;margin-top:-2px">${byTag(x,'✎ ')}</div>`:''}`+(wishOpen===x.id?(D.people.length?`<div class="chips" style="flex:0 0 100%;margin:2px 0 4px 28px">${byT(D.people).map(p=>`<button class="pc ${ow.includes(p.id)?'on':''}" data-act="wt" data-i="${x.id}" data-p="${p.id}">${esc(p.name)}</button>`).join('')}</div>`:'<div class="mut sm" style="flex:0 0 100%">請先在上方「參加人員」加入</div>'):'')+'</div>';
+  return `<div class="it" data-i="${x.id}" style="flex-wrap:wrap">${eatFilterSt===''&&eatFilterCat==='*'?HD:''}<input type="checkbox" data-act="tg" data-n="food" data-i="${x.id}" ${x.done?'checked':''} aria-label="完成"><span class="${x.done?'done':''}" data-act="bt" data-k="${x.id}">${esc(x.text)}</span>${lkb(x.url)}<button class="owb ${ow.length?'has':''}" data-act="wp" data-i="${x.id}" aria-label="選擇人員">${ow.length?ow.map(id=>nm(id)).join('、'):'＋人員'}</button><button class="x" data-act="we" data-i="${x.id}" aria-label="編輯名稱">✎</button><button class="x" data-act="dl" data-n="food" data-i="${x.id}" aria-label="刪除">✕</button>${x.hours?`<div class="mut sm" style="flex:0 0 100%;padding-left:48px;margin-top:-4px">🕒 ${esc(x.hours)}</div>`:''}${x.by&&tagOpen[x.id]?`<div style="flex:0 0 100%;padding-left:48px;margin-top:-2px">${byTag(x,'✎ ')}</div>`:''}`+(wishOpen===x.id?(D.people.length?`<div class="chips" style="flex:0 0 100%;margin:2px 0 4px 28px">${byT(D.people).map(p=>`<button class="pc ${ow.includes(p.id)?'on':''}" data-act="wt" data-i="${x.id}" data-p="${p.id}">${esc(p.name)}</button>`).join('')}</div>`:'<div class="mut sm" style="flex:0 0 100%">請先在上方「參加人員」加入</div>'):'')+'</div>';
 };
 const MEAL={b:'早餐',l:'午餐',s:'點心',d:'晚餐',n:'宵夜'};
 const staysOf=nd=>nd.stays&&nd.stays.length?nd.stays:['stay'];
@@ -423,19 +423,29 @@ function gearV(){
 }
 const CT=()=>[...(M.cats&&M.cats.length?M.cats:['蔬菜','調味','肉']).filter(x=>x!=='其他'),'其他'];
 const catOf=x=>CT().includes(x.cat)?x.cat:'其他';
+const ECATS=()=>(Array.isArray(M.eatCats)?M.eatCats:[]).filter(Boolean);
 const ownOf=x=>x.own&&D.people.some(p=>p.id===x.own)?x.own:'';
 let buyCat='',catEdit=false;
-const buyRow=x=>`<div class="it sm" data-i="${x.id}" style="flex-wrap:wrap">${HD}<input type="checkbox" data-act="tg" data-n="food" data-i="${x.id}" ${x.done?'checked':''} aria-label="完成"><span class="${x.done?'done':''}" data-act="bt" data-k="${x.id}">${x.auto?'🍳 ':''}${esc(x.text)}</span>${qtyCell('food',x)}<select class="ci" data-i="${x.id}" aria-label="負責人"><option value="">未分配</option>${byT(D.people).map(p=>`<option value="${p.id}" ${ownOf(x)===p.id?'selected':''}>${esc(p.name)}</option>`).join('')}</select><button class="x" data-act="dl" data-n="food" data-i="${x.id}" aria-label="刪除">✕</button>${x.by&&tagOpen[x.id]?`<div style="flex:0 0 100%;padding-left:46px;margin-top:-2px">${byTag(x,'✎ ')}</div>`:''}</div>`;
+const buyRow=x=>`<div class="it sm" data-i="${x.id}" style="flex-wrap:wrap">${buyFilterSt===''?HD:''}<input type="checkbox" data-act="tg" data-n="food" data-i="${x.id}" ${x.done?'checked':''} aria-label="完成"><span class="${x.done?'done':''}" data-act="bt" data-k="${x.id}">${x.auto?'🍳 ':''}${esc(x.text)}</span>${qtyCell('food',x)}<select class="ci" data-i="${x.id}" aria-label="負責人"><option value="">未分配</option>${byT(D.people).map(p=>`<option value="${p.id}" ${ownOf(x)===p.id?'selected':''}>${esc(p.name)}</option>`).join('')}</select><button class="x" data-act="dl" data-n="food" data-i="${x.id}" aria-label="刪除">✕</button>${x.by&&tagOpen[x.id]?`<div style="flex:0 0 100%;padding-left:46px;margin-top:-2px">${byTag(x,'✎ ')}</div>`:''}</div>`;
 function foodV(){
   const T=[['eat','心願清單','想吃的店或料理（吃過就勾選）'],['buy','食材採買','要買什麼（買好就勾選）']];
   const [k,title,ph]=T.find(x=>x[0]===foodTab)||T[0];
   const l=byO(D.food.filter(x=>x.kind===k)),n=l.filter(x=>x.done).length;
+  const ecs=ECATS(),okc=x=>ecs.includes(x.cat)?x.cat:'';
+  const stF=k==='eat'?eatFilterSt:buyFilterSt;
+  const flt=arr=>stF==='todo'?arr.filter(x=>!x.done):stF==='done'?arr.filter(x=>x.done):arr;
   let body;
-  if(k==='buy')body=[{id:'',name:'未分配'},...byT(D.people).map(p=>({id:p.id,name:p.name}))].map(g=>{const it=l.filter(x=>ownOf(x)===g.id);return it.length?`<div class="mut sm cat">${esc(g.name)}（${it.length}）</div><div class="fl">${it.map(buyRow).join('')}</div>`:''}).join('')||'<div class="mut">還沒有項目</div>';
-  else body='<div class="fl">'+(l.length?l.map(wrow).join(''):'<div class="mut">還沒有項目</div>')+'</div>';
-  const add=k==='buy'?`<div class="add" style="flex-wrap:wrap"><select id="c_buy" aria-label="負責人" style="flex:0 0 76px"><option value="">未分配</option>${byT(D.people).map(p=>`<option value="${p.id}" ${buyCat===p.id?'selected':''}>${esc(p.name)}</option>`).join('')}</select><input id="f_buy" placeholder="品項" aria-label="品項" style="flex:1 1 120px"><input id="q_buy" placeholder="數量" aria-label="數量" style="flex:0 0 64px"><button data-act="af_buy">加入</button></div>`:`<div class="fw"><div class="add" style="flex-wrap:wrap"><input id="f_eat" placeholder="${ph}" aria-label="心願"><button data-act="af_eat">加入</button></div><div class="urlrow" style="margin-left:0"><input id="u_eat" placeholder="網址（可留空）" aria-label="網址"><input id="h_eat" placeholder="營業時間（可留空，例如 10:00–18:00，週一公休）" aria-label="營業時間" style="margin-top:6px"></div></div><div class="mut sm" style="margin-top:8px">誰想吃（可不選）</div><div class="chips" style="margin:4px 0 0">${D.people.length?byT(D.people).map(p=>`<button class="pc ${wishSel.includes(p.id)?'on':''}" data-act="wn" data-p="${p.id}">${esc(p.name)}</button>`).join(''):'<span class="mut sm">先在上方「參加人員」加入</span>'}</div>`;
-  const mg='';
-  return `<div class="tabs" style="margin-top:0">${T.map(x=>`<button class="${x[0]===k?'on':''}" data-act="ft" data-k="${x[0]}">${x[1]}</button>`).join('')}</div><section class="card"><h3>${title}　${n}/${l.length}</h3>${body}${add}${mg}</section>`;
+  if(k==='buy')body=[{id:'',name:'未分配'},...byT(D.people).map(p=>({id:p.id,name:p.name}))].map(g=>{const it=flt(l).filter(x=>ownOf(x)===g.id);return it.length?`<div class="mut sm cat">${esc(g.name)}（${it.length}）</div><div class="fl">${it.map(buyRow).join('')}</div>`:''}).join('')||`<div class="mut">${l.length?'沒有符合的項目':'還沒有項目'}</div>`;
+  else{
+    const fc=(eatFilterCat==='*'||eatFilterCat===''||ecs.includes(eatFilterCat))?eatFilterCat:'*';
+    const L=flt(l).filter(x=>fc==='*'||okc(x)===fc);
+    body=[...ecs,''].map(c=>{const g=L.filter(x=>okc(x)===c);return g.length?(ecs.length?`<div class="mut sm cat">${c?esc(c):'未分類'}（${g.length}）</div>`:'')+`<div class="fl">${g.map(wrow).join('')}</div>`:''}).join('')||`<div class="mut">${l.length?'沒有符合的項目':'還沒有項目'}</div>`;
+  }
+  const fsel=`<select class="fl-s mf" data-k="${k}" aria-label="完成狀態篩選">${[['','全部'],['todo','未完成'],['done','已完成']].map(([v,lb])=>`<option value="${v}" ${stF===v?'selected':''}>${lb}</option>`).join('')}</select>`;
+  const fcat=k==='eat'&&ecs.length?`<select class="fl-c mf" aria-label="分類篩選"><option value="*" ${eatFilterCat==='*'?'selected':''}>全部分類</option>${ecs.map(c=>`<option value="${esc(c)}" ${eatFilterCat===c?'selected':''}>${esc(c)}</option>`).join('')}<option value="" ${eatFilterCat===''?'selected':''}>未分類</option></select>`:'';
+  const add=k==='buy'?`<div class="add" style="flex-wrap:wrap"><select id="c_buy" aria-label="負責人" style="flex:0 0 76px"><option value="">未分配</option>${byT(D.people).map(p=>`<option value="${p.id}" ${buyCat===p.id?'selected':''}>${esc(p.name)}</option>`).join('')}</select><input id="f_buy" placeholder="品項" aria-label="品項" style="flex:1 1 120px"><input id="q_buy" placeholder="數量" aria-label="數量" style="flex:0 0 64px"><button data-act="af_buy">加入</button></div>`:`<div class="fw"><div class="add" style="flex-wrap:wrap">${ecs.length?`<select id="c_eat" aria-label="分類" style="flex:0 0 90px"><option value="">未分類</option>${ecs.map(c=>`<option value="${esc(c)}" ${eatCat===c?'selected':''}>${esc(c)}</option>`).join('')}</select>`:''}<input id="f_eat" placeholder="${ph}" aria-label="心願" style="flex:1 1 120px"><button data-act="af_eat">加入</button></div><div class="urlrow" style="margin-left:0"><input id="u_eat" placeholder="網址（可留空）" aria-label="網址"><input id="h_eat" placeholder="營業時間（可留空，例如 10:00–18:00，週一公休）" aria-label="營業時間" style="margin-top:6px"></div></div><div class="mut sm" style="margin-top:8px">誰想吃（可不選）</div><div class="chips" style="margin:4px 0 0">${D.people.length?byT(D.people).map(p=>`<button class="pc ${wishSel.includes(p.id)?'on':''}" data-act="wn" data-p="${p.id}">${esc(p.name)}</button>`).join(''):'<span class="mut sm">先在上方「參加人員」加入</span>'}</div>`;
+  const mg=k==='eat'?`<div style="margin-top:12px"><button class="x" data-act="ece" style="padding:2px 0;font-size:13px">${eatCatEdit?'收起分類管理':'⚙ 管理分類'}</button>${eatCatEdit?`<div class="chips" style="margin:8px 0">${ecs.length?ecs.map(c=>`<span class="chip">${esc(c)}<button class="x" data-act="ecd" data-k="${esc(c)}" aria-label="刪除分類">✕</button></span>`).join(''):'<span class="mut sm">還沒有分類，例如：拉麵、甜點、咖啡</span>'}</div><div class="add"><input id="ecn" placeholder="新分類，例如：甜點" aria-label="新分類" maxlength="8"><button data-act="eca">新增</button></div><p class="mut sm" style="margin:6px 0 0">刪除分類後，裡面的項目會移到「未分類」。</p>`:''}</div>`:'';
+  return `<div class="tabs" style="margin-top:0">${T.map(x=>`<button class="${x[0]===k?'on':''}" data-act="ft" data-k="${x[0]}">${x[1]}</button>`).join('')}</div><section class="card"><h3 style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">${title}　${n}/${l.length}<span style="display:flex;gap:6px">${fcat}${fsel}</span></h3>${body}${add}${mg}</section>`;
 }
 function expV(){
   if(D.people.length<2)return '<div class="card empty">請先在上方「參加人員」加入至少兩位，才能記帳。</div>';
@@ -534,7 +544,7 @@ function buildText(){
   L.push('■ 共同裝備');
   byT(D.gear).forEach(x=>{const ow=(Array.isArray(x.ppl)?x.ppl:[]).filter(okid).map(nr);L.push(`${x.done?'☑':'☐'} ${x.text}${x.qty?' ×'+x.qty:''}${ow.length?`（負責：${ow.join('、')}）`:''}`)});
   L.push('','■ 心願清單');
-  byO(D.food.filter(x=>x.kind==='eat')).forEach(x=>{const ow=(Array.isArray(x.ppl)?x.ppl:[]).filter(okid).map(nr);L.push(`${x.done?'☑':'☐'} ${x.text}${x.url?' '+x.url:''}${x.hours?'（營業 '+x.hours+'）':''}${ow.length?`（誰想吃：${ow.join('、')}）`:''}`)});
+  byO(D.food.filter(x=>x.kind==='eat')).forEach(x=>{const ow=(Array.isArray(x.ppl)?x.ppl:[]).filter(okid).map(nr);L.push(`${x.done?'☑':'☐'} ${x.cat?'【'+x.cat+'】':''}${x.text}${x.url?' '+x.url:''}${x.hours?'（營業 '+x.hours+'）':''}${ow.length?`（誰想吃：${ow.join('、')}）`:''}`)});
   L.push('','■ 食材採買');
   const buys=byO(D.food.filter(x=>x.kind==='buy'));
   [['','未分配'],...P.map(p=>[p.id,p.name])].forEach(([id,nv])=>{const g=buys.filter(x=>ownOf(x)===id);if(g.length){L.push(`【${nv}】`);g.forEach(x=>L.push(`${x.done?'☑':'☐'} ${x.text}${x.qty?' ×'+x.qty:''}`))}});
@@ -793,7 +803,10 @@ document.addEventListener('click',e=>{
   else if(a==='wn'){wishSel=wishSel.includes(d.p)?wishSel.filter(i=>i!==d.p):[...wishSel,d.p];b.classList.toggle('on')}
   else if(a==='we'){editWish=d.i;render()}
   else if(a==='wc'){editWish='';render()}
-  else if(a==='ws'){const t=v('wq_t');if(!t)return;upd('food',d.i,{text:t,url:normUrl(v('wq_u')),hours:v('wq_h')});editWish='';render()}
+  else if(a==='ws'){const t=v('wq_t');if(!t)return;upd('food',d.i,{text:t,url:normUrl(v('wq_u')),hours:v('wq_h'),...($('#wq_c')?{cat:$('#wq_c').value}:{})});editWish='';render()}
+  else if(a==='ece'){eatCatEdit=!eatCatEdit;render()}
+  else if(a==='eca'){const nn=v('ecn');if(!nn||nn==='未分類'||ECATS().includes(nn))return;saveMeta({eatCats:[...ECATS(),nn]})}
+  else if(a==='ecd'){saveMeta({eatCats:ECATS().filter(x=>x!==d.k)})}
   else if(a==='wp'){wishOpen=wishOpen===d.i?'':d.i;render()}
   else if(a==='wt'){const x=D.food.find(f=>f.id===d.i);if(!x)return;const cur=Array.isArray(x.ppl)?x.ppl:[];upd('food',x.id,{ppl:cur.includes(d.p)?cur.filter(i=>i!==d.p):[...cur,d.p]})}
   else if(a==='mm'){const c=d.c,m=d.m;if(dayEdit&&dayDraft)dayDraft['m_'+c+'_mode']=m;else saveNote({['m_'+c+'_mode']:m});b.closest('.fw').querySelectorAll('.mt .pc').forEach(x=>x.classList.toggle('on',x.dataset.m===m));$('#u_'+c).hidden=m!=='out';$('#hr_'+c).hidden=m!=='out';$('#g_'+c).hidden=m!=='cook'}
@@ -831,7 +844,7 @@ document.addEventListener('click',e=>{
     const el=$('#'+P+'_pn'+(a==='pla'?dr.places.length-1:Math.max(0,Math.min(+d.i,dr.places.length-1))));if(el)el.focus();
   }
   else if(a==='ag'){const x=v('gt');if(x)put('gear',uid(),{text:x,qty:v('gq'),done:false,t:Date.now()})}
-  else if(a==='af_eat'||a==='af_buy'){const k=a.slice(3),x=v('f_'+k);if(x)put('food',uid(),{kind:k,text:x,qty:v('q_'+k),own:v('c_'+k),url:normUrl(v('u_'+k)),hours:v('h_'+k),ppl:k==='eat'?wishSel.filter(id=>D.people.some(p=>p.id===id)):[],done:false,t:Date.now()});if(x&&k==='eat')wishSel=[]}
+  else if(a==='af_eat'||a==='af_buy'){const k=a.slice(3),x=v('f_'+k);if(x)put('food',uid(),{kind:k,text:x,qty:v('q_'+k),own:k==='buy'?v('c_'+k):'',cat:k==='eat'?v('c_eat'):'',url:normUrl(v('u_'+k)),hours:v('h_'+k),ppl:k==='eat'?wishSel.filter(id=>D.people.some(p=>p.id===id)):[],done:false,t:Date.now()});if(x&&k==='eat')wishSel=[]}
   else if(a==='am'){const x=v('mt');if(!x&&!memoImg)return;put('memo',uid(),{text:x,img:memoImg||'',vis:memoVis.filter(id=>D.people.some(p=>p.id===id)),t:Date.now()});memoImg='';memoDraft='';memoVis=[]}
   else if(a==='amo'){const ad=(M.admins||[]).filter(id=>D.people.some(p=>p.id===id));if(!ad.includes(me))return;admMemoOpen=!admMemoOpen;render()}
   else if(a==='amd'){
@@ -911,6 +924,9 @@ document.addEventListener('pointerdown',e=>{
 document.addEventListener('mousedown',e=>{if(e.target.closest('.mt'))e.preventDefault()});
 document.addEventListener('change',e=>{
   if(e.target.classList.contains('memo-f')){memoFilter=e.target.value;render();return}
+  if(e.target.classList.contains('fl-c')){eatFilterCat=e.target.value;render();return}
+  if(e.target.classList.contains('fl-s')){if(e.target.dataset.k==='eat')eatFilterSt=e.target.value;else buyFilterSt=e.target.value;render();return}
+  if(e.target.id==='c_eat')eatCat=e.target.value;
   if(e.target.classList.contains('adm-af')){admMemoAuthor=e.target.value;render();return}
   if(e.target.id&&e.target.id.indexOf('split_')===0){const m=e.target.closest('.mny');if(m)m.dataset.s=e.target.value;if(e.target.value==='exact')initMealExact(e.target.id.slice(6))}
   if(e.target.classList.contains('wi')&&db){const w1=parseFloat(e.target.value);if(w1>=0)upd('people',e.target.dataset.i,{w:w1})}
